@@ -75,10 +75,25 @@ async def seed_system_permissions(db):
         ("attendance:correction_read", "attendance", "View attendance correction requests"),
         ("attendance:correction_review", "attendance", "Approve or reject attendance correction requests"),
 
-        # Leave
+        # Leave Type Management
+        ("leave_type:create", "leave_types", "Create leave types"),
+        ("leave_type:read", "leave_types", "View leave types"),
+        ("leave_type:update", "leave_types", "Update leave types"),
+
+        # Leave Management
         ("leave:create", "leave", "Create leave requests"),
         ("leave:read", "leave", "View leave requests"),
         ("leave:approve", "leave", "Approve leave requests"),
+
+        # Leave Policy Management
+        ("leave_policy:create", "leave_policies", "Create leave policies"),
+        ("leave_policy:read", "leave_policies", "View leave policies"),
+        ("leave_policy:update", "leave_policies", "Update leave policies"),
+
+        # Leave Balance Management
+        ("leave_balance:initialize", "leave_balances", "Initialize employee leave balances"),
+        ("leave_balance:self_read", "leave_balances", "View own leave balances"),
+        ("leave_balance:read", "leave_balances", "View employee leave balances"),
 
         # Payroll
         ("payroll:read", "payroll", "View payroll"),

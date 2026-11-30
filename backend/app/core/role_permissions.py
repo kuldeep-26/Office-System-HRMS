@@ -35,6 +35,18 @@ ROLE_PERMISSION_MAPPING = {
         "leave:read",
         "leave:approve",
 
+        "leave_type:create",
+        "leave_type:read",
+        "leave_type:update",
+
+        "leave_policy:create",
+        "leave_policy:read",
+        "leave_policy:update",
+
+        "leave_balance:initialize",
+        "leave_balance:self_read",
+        "leave_balance:read",
+
         "payroll:read",
         "payroll:manage",
 
@@ -76,6 +88,18 @@ ROLE_PERMISSION_MAPPING = {
         "leave:read",
         "leave:approve",
 
+        "leave_type:create",
+        "leave_type:read",
+        "leave_type:update",
+
+        "leave_policy:create",
+        "leave_policy:read",
+        "leave_policy:update",
+
+        "leave_balance:initialize",
+        "leave_balance:self_read",
+        "leave_balance:read",
+
         "document:upload",
         "document:read",
 
@@ -95,6 +119,12 @@ ROLE_PERMISSION_MAPPING = {
         "leave:read",
         "leave:approve",
 
+        "leave_type:read",
+
+        "leave_policy:read",
+
+        "leave_balance:self_read",
+
         "task:create",
         "task:read",
         "task:update",
@@ -112,6 +142,7 @@ ROLE_PERMISSION_MAPPING = {
         "attendance:correction_read",
         "leave:create",
         "leave:read",
+        "leave_balance:self_read",
         "document:upload",
         "document:read",
         "task:read",

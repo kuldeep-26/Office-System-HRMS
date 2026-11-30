@@ -209,8 +209,74 @@ async def create_database_indexes(db):
         name="attendance_corrections_by_original_event"
     )
 
+    # 12. Leave Types
 
-        # 12. Face enrollments
+    # Prevent duplicate leave codes within an organization
+    await db.leave_types.create_index(
+        [
+            ("organization_id", 1),
+            ("normalized_code", 1)
+        ],
+        unique=True,
+        name="unique_leave_code_per_org"
+    )
+
+    # Prevent duplicate leave names within an organization
+    await db.leave_types.create_index(
+        [
+            ("organization_id", 1),
+            ("normalized_name", 1)
+        ],
+        unique=True,
+        name="unique_leave_name_per_org"
+    )
+
+    # Leave Policies
+
+    # Policy lookup and effective-date validation
+    await db.leave_policies.create_index(
+        [
+            ("organization_id", 1),
+            ("leave_type_id", 1),
+            ("status", 1),
+            ("effective_from", 1)
+        ],
+        name="leave_policies_by_type_status_date"
+    )
+
+    # Organization policy listing
+    await db.leave_policies.create_index(
+        [
+            ("organization_id", 1),
+            ("created_at", -1),
+            ("_id", -1)
+        ],
+        name="leave_policies_by_org_created"
+    )
+
+    # Organization policy listing by status
+    await db.leave_policies.create_index(
+        [
+            ("organization_id", 1),
+            ("status", 1),
+            ("created_at", -1),
+            ("_id", -1)
+        ],
+        name="leave_policies_by_org_status"
+    )
+
+    await db.leave_balances.create_index(
+        [
+            ("organization_id", 1),
+            ("employee_id", 1),
+            ("leave_type_id", 1),
+            ("year", 1)
+        ],
+        unique=True,
+        name="unique_employee_leave_balance_per_year"
+    )
+
+        # 13. Face enrollments
 
     await db.face_enrollments.create_index(
         [
@@ -239,7 +305,7 @@ async def create_database_indexes(db):
         name="face_enrollment_by_org_updated_at"
     )
 
-    # 13. Leave requests
+    # 14. Leave requests
     await db.leave_requests.create_index(
         [
             ("organization_id", 1),
@@ -258,7 +324,7 @@ async def create_database_indexes(db):
         name="leave_by_org_status"
     )
 
-    # 14. Payroll
+    # 15. Payroll
     await db.payroll_runs.create_index(
         [
             ("organization_id", 1),
@@ -268,7 +334,7 @@ async def create_database_indexes(db):
         name="payroll_by_org_period_status"
     )
 
-    # 15. Documents
+    # 16. Documents
     await db.documents.create_index(
         [
             ("organization_id", 1),
@@ -278,7 +344,7 @@ async def create_database_indexes(db):
         name="documents_by_owner_category"
     )
 
-    # 16. Tasks
+    # 17. Tasks
     await db.tasks.create_index(
         [
             ("organization_id", 1),
@@ -288,7 +354,7 @@ async def create_database_indexes(db):
         name="tasks_by_assignee_due_date"
     )
 
-    # 17. Projects
+    # 18. Projects
     await db.projects.create_index(
         [
             ("organization_id", 1),
@@ -297,7 +363,7 @@ async def create_database_indexes(db):
         name="projects_by_org_status"
     )
 
-    # 18. Notifications
+    # 19. Notifications
     await db.notifications.create_index(
         [
             ("organization_id", 1),
@@ -307,7 +373,7 @@ async def create_database_indexes(db):
         name="notifications_by_recipient"
     )
 
-    # 19. Refresh token sessions
+    # 20. Refresh token sessions
     await db.refresh_token_sessions.create_index(
         [("token_hash", 1)],
         unique=True,
@@ -322,7 +388,7 @@ async def create_database_indexes(db):
         name="refresh_sessions_by_user_expiry"
     )
 
-    # 20. Audit logs
+    # 21. Audit logs
     await db.audit_logs.create_index(
         [
             ("organization_id", 1),
