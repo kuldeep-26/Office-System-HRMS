@@ -24,6 +24,9 @@ from app.api.routes.attendance_corrections import (
 from app.api.routes.leave_types import router as leave_types_router
 from app.api.routes.leave_policies import router as leave_policies_router
 from app.api.routes import leave_balances
+from app.api.routes import leave_balance_transactions
+from app.api.routes import holidays
+from app.api.routes import leave_requests
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -150,5 +153,20 @@ app.include_router(
 
 app.include_router(
     leave_balances.router,
+    prefix="/api/v1"
+)
+
+app.include_router(
+    leave_balance_transactions.router,
+    prefix="/api/v1"
+)
+
+app.include_router(
+    holidays.router,
+    prefix="/api/v1"
+)
+
+app.include_router(
+    leave_requests.router,
     prefix="/api/v1"
 )

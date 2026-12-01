@@ -80,10 +80,17 @@ async def seed_system_permissions(db):
         ("leave_type:read", "leave_types", "View leave types"),
         ("leave_type:update", "leave_types", "Update leave types"),
 
-        # Leave Management
-        ("leave:create", "leave", "Create leave requests"),
-        ("leave:read", "leave", "View leave requests"),
-        ("leave:approve", "leave", "Approve leave requests"),
+        # Holiday Management
+        ("holiday:create", "holidays", "Create organization holidays"),
+        ("holiday:read", "holidays", "View organization holidays"),
+        ("holiday:update", "holidays", "Update and manage organization holidays"),
+
+        # Leave Request Management
+        ("leave_request:create", "leave_requests", "Submit leave requests"),
+        ("leave_request:self_read", "leave_requests", "View own leave requests"),
+        ("leave_request:update", "leave_requests", "Update pending leave requests"),
+        ("leave_request:review", "leave_requests", "Approve or reject leave requests"),
+        ("leave_request:cancel", "leave_requests", "Cancel pending leave requests"),
 
         # Leave Policy Management
         ("leave_policy:create", "leave_policies", "Create leave policies"),
@@ -94,6 +101,9 @@ async def seed_system_permissions(db):
         ("leave_balance:initialize", "leave_balances", "Initialize employee leave balances"),
         ("leave_balance:self_read", "leave_balances", "View own leave balances"),
         ("leave_balance:read", "leave_balances", "View employee leave balances"),
+
+        ("leave_balance:transaction_create", "leave_balances", "Create leave balance transactions"),
+        ("leave_balance:transaction_read", "leave_balances", "View leave balance transaction history"),
 
         # Payroll
         ("payroll:read", "payroll", "View payroll"),

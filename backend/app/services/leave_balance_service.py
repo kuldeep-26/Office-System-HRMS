@@ -195,6 +195,7 @@ class LeaveBalanceService:
     # INITIAL ACCRUAL CALCULATION
     # --------------------------------------------------
 
+
     @staticmethod
     def _calculate_initial_accrual(
         policy,
@@ -202,7 +203,6 @@ class LeaveBalanceService:
         year,
         today
     ):
-
         annual_entitlement = policy["annual_entitlement"]
 
         if isinstance(annual_entitlement, Decimal128):
@@ -226,35 +226,21 @@ class LeaveBalanceService:
         year_start = date(year, 1, 1)
         year_end = date(year, 12, 31)
 
-        accrual_start = max(
-            year_start,
-            policy_start,
-            joining_date
-        )
-
-        accrual_end = min(
-            year_end,
-            policy_end or year_end,
-            today
-        )
-
-        if accrual_end < accrual_start:
-            return Decimal("0.00")
-
-        if not LeaveBalanceService._is_service_eligible(
-            joining_date,
-            minimum_service_days,
-            accrual_end
+        # Check whether the policy applies to the requested year.
+        if (
+            policy_start > year_end
+            or (policy_end is not None and policy_end < year_start)
         ):
             return Decimal("0.00")
 
         frequency = policy["accrual_frequency"]
 
+        # YEARLY ACCRUAL
         if frequency == "yearly":
 
             if (
-                year_start >= policy_start
-                and (policy_end is None or year_start <= policy_end)
+                policy_start <= year_start
+                and (policy_end is None or policy_end >= year_start)
                 and joining_date <= year_start
                 and LeaveBalanceService._is_service_eligible(
                     joining_date,
@@ -266,13 +252,25 @@ class LeaveBalanceService:
 
             return Decimal("0.00")
 
+        # MONTHLY ACCRUAL
         if frequency == "monthly":
 
-            # Credit one-twelfth of annual entitlement for
-            # each eligible month elapsed in the year.
+            accrual_start = max(
+                year_start,
+                policy_start,
+                joining_date
+            )
+
+            accrual_end = min(
+                year_end,
+                policy_end or year_end,
+                today
+            )
+
+            if accrual_end < accrual_start:
+                return Decimal("0.00")
 
             monthly_entitlement = annual_entitlement / Decimal("12")
-
             total = Decimal("0.00")
 
             current_month = date(
@@ -311,6 +309,7 @@ class LeaveBalanceService:
             return total.quantize(Decimal("0.01"))
 
         raise ValueError("Unsupported accrual frequency")
+
 
     # --------------------------------------------------
     # SERIALIZATION

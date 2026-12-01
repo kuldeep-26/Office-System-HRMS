@@ -188,3 +188,63 @@ class LeaveBalanceRepository:
             balance_id,
             session=session
         )
+
+    
+    # ATOMIC PENDING BALANCE RESERVATION
+
+    async def reserve_pending(
+        self,
+        organization_id: str,
+        balance_id: str,
+        amount,
+        session=None,
+    ):
+        if not ObjectId.is_valid(balance_id):
+            return None
+
+        amount_decimal = (
+            amount.to_decimal()
+            if isinstance(amount, Decimal128)
+            else Decimal(str(amount))
+        )
+
+        if amount_decimal <= 0:
+            raise ValueError("Reservation amount must be greater than zero")
+
+        positive_amount = Decimal128(amount_decimal)
+        negative_amount = Decimal128(-amount_decimal)
+
+        options = {}
+
+        if session is not None:
+            options["session"] = session
+
+        result = await self.collection.update_one(
+            {
+                "_id": ObjectId(balance_id),
+                "organization_id": ObjectId(organization_id),
+                "available_balance": {
+                    "$gte": positive_amount
+                },
+            },
+            {
+                "$inc": {
+                    "pending": positive_amount,
+                    "available_balance": negative_amount,
+                },
+                "$set": {
+                    "updated_at": datetime.now(timezone.utc)
+                },
+            },
+            **options,
+        )
+
+        if result.modified_count == 0:
+            return None
+
+        return await self.get_by_id(
+            organization_id,
+            balance_id,
+            session=session,
+        )
+

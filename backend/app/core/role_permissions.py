@@ -31,13 +31,21 @@ ROLE_PERMISSION_MAPPING = {
         "attendance:correction_read",
         "attendance:correction_review",
 
-        "leave:create",
-        "leave:read",
-        "leave:approve",
+        # Leave Request Management
+        "leave_request:create",
+        "leave_request:self_read",
+        "leave_request:update",
+        "leave_request:review",
+        "leave_request:cancel",
 
         "leave_type:create",
         "leave_type:read",
         "leave_type:update",
+
+        # Holiday Management
+        "holiday:create",
+        "holiday:read",
+        "holiday:update",
 
         "leave_policy:create",
         "leave_policy:read",
@@ -46,6 +54,9 @@ ROLE_PERMISSION_MAPPING = {
         "leave_balance:initialize",
         "leave_balance:self_read",
         "leave_balance:read",
+
+        "leave_balance:transaction_create",
+        "leave_balance:transaction_read",
 
         "payroll:read",
         "payroll:manage",
@@ -84,13 +95,21 @@ ROLE_PERMISSION_MAPPING = {
         "attendance:correction_read",
         "attendance:correction_review",
 
-        "leave:create",
-        "leave:read",
-        "leave:approve",
+        # Leave Request Management
+        "leave_request:create",
+        "leave_request:self_read",
+        "leave_request:update",
+        "leave_request:review",
+        "leave_request:cancel",
 
         "leave_type:create",
         "leave_type:read",
         "leave_type:update",
+
+        # Holiday Management
+        "holiday:create",
+        "holiday:read",
+        "holiday:update",
 
         "leave_policy:create",
         "leave_policy:read",
@@ -99,6 +118,9 @@ ROLE_PERMISSION_MAPPING = {
         "leave_balance:initialize",
         "leave_balance:self_read",
         "leave_balance:read",
+
+        "leave_balance:transaction_create",
+        "leave_balance:transaction_read",
 
         "document:upload",
         "document:read",
@@ -116,8 +138,9 @@ ROLE_PERMISSION_MAPPING = {
         "attendance:organization_read",
         "attendance:self_service",
         
-        "leave:read",
-        "leave:approve",
+        # Leave Request Management
+        "leave_request:self_read",
+        "leave_request:review",
 
         "leave_type:read",
 
@@ -140,8 +163,13 @@ ROLE_PERMISSION_MAPPING = {
         "attendance:self_service",
         "attendance:correction_create",
         "attendance:correction_read",
-        "leave:create",
-        "leave:read",
+        
+        # Leave Request Management
+        "leave_request:create",
+        "leave_request:self_read",
+        "leave_request:update",
+        "leave_request:cancel",
+
         "leave_balance:self_read",
         "document:upload",
         "document:read",

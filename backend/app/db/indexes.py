@@ -276,6 +276,41 @@ async def create_database_indexes(db):
         name="unique_employee_leave_balance_per_year"
     )
 
+    # Leave Balance Transactions
+
+    await db.leave_balance_transactions.create_index(
+        [
+            ("organization_id", 1),
+            ("idempotency_key", 1)
+        ],
+        unique=True,
+        name="unique_leave_balance_transaction_idempotency"
+    )
+
+    await db.leave_balance_transactions.create_index(
+        [
+            ("organization_id", 1),
+            ("employee_id", 1),
+            ("year", 1),
+            ("created_at", -1)
+        ],
+        name="leave_balance_transaction_employee_history"
+    )
+
+    # Prevent the same original leave transaction from being reversed twice
+    await db.leave_balance_transactions.create_index(
+        [
+            ("organization_id", 1),
+            ("reference_id", 1)
+        ],
+        unique=True,
+        partialFilterExpression={
+            "transaction_type": "reversal",
+            "reference_id": {"$type": "objectId"}
+        },
+        name="unique_leave_transaction_reversal"
+    )
+
         # 13. Face enrollments
 
     await db.face_enrollments.create_index(
@@ -324,7 +359,29 @@ async def create_database_indexes(db):
         name="leave_by_org_status"
     )
 
-    # 15. Payroll
+    # 15. Holiday Management
+
+    # Prevent duplicate holiday dates within an organization
+    await db.holidays.create_index(
+        [
+            ("organization_id", 1),
+            ("holiday_date", 1)
+        ],
+        unique=True,
+        name="unique_holiday_date_per_org"
+    )
+
+    # Efficient organization holiday calendar lookup
+    await db.holidays.create_index(
+        [
+            ("organization_id", 1),
+            ("status", 1),
+            ("holiday_date", 1)
+        ],
+        name="holidays_by_org_status_date"
+    )
+
+    # 16. Payroll
     await db.payroll_runs.create_index(
         [
             ("organization_id", 1),
@@ -334,7 +391,7 @@ async def create_database_indexes(db):
         name="payroll_by_org_period_status"
     )
 
-    # 16. Documents
+    # 17. Documents
     await db.documents.create_index(
         [
             ("organization_id", 1),
@@ -344,7 +401,7 @@ async def create_database_indexes(db):
         name="documents_by_owner_category"
     )
 
-    # 17. Tasks
+    # 18. Tasks
     await db.tasks.create_index(
         [
             ("organization_id", 1),
@@ -354,7 +411,7 @@ async def create_database_indexes(db):
         name="tasks_by_assignee_due_date"
     )
 
-    # 18. Projects
+    # 19. Projects
     await db.projects.create_index(
         [
             ("organization_id", 1),
@@ -363,7 +420,7 @@ async def create_database_indexes(db):
         name="projects_by_org_status"
     )
 
-    # 19. Notifications
+    # 20. Notifications
     await db.notifications.create_index(
         [
             ("organization_id", 1),
@@ -373,7 +430,7 @@ async def create_database_indexes(db):
         name="notifications_by_recipient"
     )
 
-    # 20. Refresh token sessions
+    # 21. Refresh token sessions
     await db.refresh_token_sessions.create_index(
         [("token_hash", 1)],
         unique=True,
@@ -388,7 +445,7 @@ async def create_database_indexes(db):
         name="refresh_sessions_by_user_expiry"
     )
 
-    # 21. Audit logs
+    # 22. Audit logs
     await db.audit_logs.create_index(
         [
             ("organization_id", 1),
