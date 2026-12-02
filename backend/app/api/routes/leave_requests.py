@@ -112,7 +112,6 @@ async def get_my_leave_requests(
             detail=str(exc),
         )
 
-
 # ---------------------------------------------------------
 # UPDATE PENDING LEAVE REQUEST
 # ---------------------------------------------------------
