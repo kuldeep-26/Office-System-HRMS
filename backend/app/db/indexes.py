@@ -381,7 +381,28 @@ async def create_database_indexes(db):
         name="holidays_by_org_status_date"
     )
 
-    # 16. Payroll
+    # 16. Salary structures
+    await db.salary_structures.create_index(
+        [
+            ("organization_id", 1),
+            ("employee_id", 1),
+            ("effective_from", 1),
+            ("effective_to", 1),
+        ],
+        name="salary_structures_by_employee_effective_date",
+    )
+
+    await db.salary_structures.create_index(
+        [
+            ("organization_id", 1),
+            ("grade_id", 1),
+            ("effective_from", 1),
+            ("effective_to", 1),
+        ],
+        name="salary_structures_by_grade_effective_date",
+    )
+
+    # 17. Payroll
     await db.payroll_runs.create_index(
         [
             ("organization_id", 1),
@@ -391,7 +412,7 @@ async def create_database_indexes(db):
         name="payroll_by_org_period_status"
     )
 
-    # 17. Documents
+    # 18. Documents
     await db.documents.create_index(
         [
             ("organization_id", 1),
@@ -401,7 +422,7 @@ async def create_database_indexes(db):
         name="documents_by_owner_category"
     )
 
-    # 18. Tasks
+    # 19. Tasks
     await db.tasks.create_index(
         [
             ("organization_id", 1),
@@ -411,7 +432,7 @@ async def create_database_indexes(db):
         name="tasks_by_assignee_due_date"
     )
 
-    # 19. Projects
+    # 20. Projects
     await db.projects.create_index(
         [
             ("organization_id", 1),
@@ -420,7 +441,7 @@ async def create_database_indexes(db):
         name="projects_by_org_status"
     )
 
-    # 20. Notifications
+    # 21. Notifications
     await db.notifications.create_index(
         [
             ("organization_id", 1),
@@ -430,7 +451,7 @@ async def create_database_indexes(db):
         name="notifications_by_recipient"
     )
 
-    # 21. Refresh token sessions
+    # 22. Refresh token sessions
     await db.refresh_token_sessions.create_index(
         [("token_hash", 1)],
         unique=True,
@@ -445,7 +466,7 @@ async def create_database_indexes(db):
         name="refresh_sessions_by_user_expiry"
     )
 
-    # 22. Audit logs
+    # 23. Audit logs
     await db.audit_logs.create_index(
         [
             ("organization_id", 1),

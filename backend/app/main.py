@@ -27,6 +27,7 @@ from app.api.routes import leave_balances
 from app.api.routes import leave_balance_transactions
 from app.api.routes import holidays
 from app.api.routes import leave_requests
+from app.api.routes import salary_structures
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -168,5 +169,10 @@ app.include_router(
 
 app.include_router(
     leave_requests.router,
+    prefix="/api/v1"
+)
+
+app.include_router(
+    salary_structures.router,
     prefix="/api/v1"
 )
