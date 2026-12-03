@@ -9,6 +9,30 @@ class SalaryStructureRepository:
     def __init__(self, db):
         self.collection = db.salary_structures
 
+    def _serialize_document(self, value):
+        if isinstance(value, ObjectId):
+            return str(value)
+
+        if isinstance(value, Decimal128):
+            return str(value.to_decimal())
+
+        if isinstance(value, Decimal):
+            return str(value)
+
+        if isinstance(value, datetime):
+            return value.isoformat()
+
+        if isinstance(value, dict):
+            return {
+                key: self._serialize_document(item)
+                for key, item in value.items()
+            }
+
+        if isinstance(value, list):
+            return [self._serialize_document(item) for item in value]
+
+        return value
+
     def _prepare_data(self, salary_structure_data: dict) -> dict:
         data = salary_structure_data.copy()
 
@@ -68,10 +92,12 @@ class SalaryStructureRepository:
         if not ObjectId.is_valid(salary_structure_id):
             return None
 
-        return await self.collection.find_one({
+        document = await self.collection.find_one({
             "_id": ObjectId(salary_structure_id),
             "organization_id": ObjectId(organization_id),
         })
+
+        return self._serialize_document(document) if document else None
 
     async def get_all(
         self,
@@ -83,6 +109,8 @@ class SalaryStructureRepository:
             "organization_id": ObjectId(organization_id),
         }).sort("created_at", -1)
 
-        return await cursor.skip(skip).limit(limit).to_list(
+        documents = await cursor.skip(skip).limit(limit).to_list(
             length=limit
         )
+
+        return self._serialize_document(documents)

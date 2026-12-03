@@ -25,9 +25,9 @@ async def create_salary_structure(
 ):
     try:
         return await service.create(
-            organization_id=str(current_user["organization_id"]),
-            structure_data=structure_data.model_dump(exclude_unset=True),
-        )
+        organization_id=str(current_user["organization_id"]),
+        salary_structure_data=structure_data.model_dump(exclude_unset=True),
+    )
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -63,7 +63,7 @@ async def get_salary_structure(
 
     structure = await service.get_by_id(
         organization_id=str(current_user["organization_id"]),
-        structure_id=structure_id,
+        salary_structure_id=structure_id,
     )
 
     if not structure:

@@ -58,6 +58,12 @@ ROLE_PERMISSION_MAPPING = {
         "leave_balance:transaction_create",
         "leave_balance:transaction_read",
 
+        # Salary Structure Management
+        "salary_structure:create",
+        "salary_structure:read",
+        "salary_structure:update",
+        "salary_structure:delete",
+
         "payroll:read",
         "payroll:manage",
 
