@@ -412,6 +412,27 @@ async def create_database_indexes(db):
         name="payroll_by_org_period_status"
     )
 
+    # Payroll run lookup by organization and period
+    await db.payroll_runs.create_index(
+        [
+            ("organization_id", 1),
+            ("period_start", 1),
+            ("period_end", 1),
+        ],
+        name="payroll_by_org_period_dates",
+    )
+
+    # Prevent duplicate payroll runs for the same organization and period
+    await db.payroll_runs.create_index(
+        [
+            ("organization_id", 1),
+            ("period_start", 1),
+            ("period_end", 1),
+        ],
+        unique=True,
+        name="unique_payroll_run_per_org_period",
+    )
+
     # 18. Documents
     await db.documents.create_index(
         [

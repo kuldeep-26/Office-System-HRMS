@@ -99,6 +99,35 @@ class SalaryStructureRepository:
 
         return self._serialize_document(document) if document else None
 
+    async def get_effective_for_employee(
+        self,
+        organization_id: str,
+        employee_id: str,
+        period_start: str,
+        period_end: str,
+    ):
+        if not ObjectId.is_valid(organization_id):
+            return None
+
+        if not ObjectId.is_valid(employee_id):
+            return None
+
+        document = await self.collection.find_one(
+            {
+                "organization_id": ObjectId(organization_id),
+                "employee_id": ObjectId(employee_id),
+                "status": "active",
+                "effective_from": {"$lte": period_end},
+                "$or": [
+                    {"effective_to": None},
+                    {"effective_to": {"$gte": period_start}},
+                ],
+            },
+            sort=[("effective_from", -1)],
+        )
+
+        return self._serialize_document(document) if document else None
+
     async def get_all(
         self,
         organization_id: str,

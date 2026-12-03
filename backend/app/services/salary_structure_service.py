@@ -1,5 +1,5 @@
 from bson import ObjectId
-
+from datetime import date
 from app.repositories.salary_structure_repository import (
     SalaryStructureRepository,
 )
@@ -105,4 +105,23 @@ class SalaryStructureService:
             organization_id,
             skip,
             limit,
+        )
+
+    async def get_effective_for_employee(
+        self,
+        organization_id: str,
+        employee_id: str,
+        period_start: date,
+        period_end: date,
+    ):
+        await self._validate_organization(organization_id)
+
+        if period_end < period_start:
+            raise ValueError("period_end cannot be earlier than period_start")
+
+        return await self.repository.get_effective_for_employee(
+            organization_id=organization_id,
+            employee_id=employee_id,
+            period_start=period_start.isoformat(),
+            period_end=period_end.isoformat(),
         )
