@@ -143,3 +143,34 @@ class SalaryStructureRepository:
         )
 
         return self._serialize_document(documents)
+
+    async def get_for_employee_on_date(
+        self,
+        organization_id: str,
+        employee_id: str,
+        payroll_date,
+    ):
+        if not ObjectId.is_valid(organization_id):
+            return None
+
+        if not ObjectId.is_valid(employee_id):
+            return None
+
+        if hasattr(payroll_date, "isoformat"):
+            payroll_date = payroll_date.isoformat()
+
+        document = await self.collection.find_one(
+            {
+                "organization_id": ObjectId(organization_id),
+                "employee_id": ObjectId(employee_id),
+                "status": "active",
+                "effective_from": {"$lte": payroll_date},
+                "$or": [
+                    {"effective_to": None},
+                    {"effective_to": {"$gte": payroll_date}},
+                ],
+            },
+            sort=[("effective_from", -1)],
+        )
+
+        return self._serialize_document(document) if document else None

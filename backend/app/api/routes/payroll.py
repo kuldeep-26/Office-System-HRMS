@@ -73,3 +73,23 @@ async def get_payroll_run(
         )
 
     return payroll_run
+
+@router.post("/{payroll_run_id}/calculate")
+async def calculate_payroll_run(
+    payroll_run_id: str,
+    current_user=Depends(require_permission("payroll:manage")),
+    service: PayrollService = Depends(get_payroll_service),
+):
+    if not ObjectId.is_valid(payroll_run_id):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid payroll run ID",
+        )
+
+    try:
+        return await service.calculate_payroll_run(
+            str(current_user["organization_id"]),
+            payroll_run_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))

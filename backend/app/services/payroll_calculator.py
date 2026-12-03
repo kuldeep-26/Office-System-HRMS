@@ -1,5 +1,5 @@
 from decimal import Decimal, ROUND_HALF_UP
-
+from datetime import date, timedelta
 
 class PayrollCalculator:
     MONEY_PLACES = Decimal("0.01")
@@ -106,3 +106,124 @@ class PayrollCalculator:
             "unpaid_leave_deduction": unpaid_leave_deduction,
             "net_pay": net_pay,
         }
+
+    @staticmethod
+    def count_unpaid_leave_days(
+        leave_requests: list[dict],
+        working_days: list[str],
+        holidays: list[dict],
+        period_start: date,
+        period_end: date,
+    ) -> int:
+        if period_end < period_start:
+            raise ValueError("period_end cannot be before period_start")
+
+        scheduled_days = {
+            day.strip().lower()
+            for day in working_days
+        }
+
+        valid_weekdays = {
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday",
+            "sunday",
+        }
+
+        if not scheduled_days.issubset(valid_weekdays):
+            raise ValueError("working_days contains an invalid weekday")
+
+        holiday_dates = {
+            date.fromisoformat(holiday["holiday_date"])
+            if isinstance(holiday["holiday_date"], str)
+            else holiday["holiday_date"]
+            for holiday in holidays
+            if holiday.get("status", "active") == "active"
+        }
+
+        unpaid_dates = set()
+
+        for leave_request in leave_requests:
+            if leave_request.get("status") != "approved":
+                continue
+
+            if leave_request.get("is_paid", True):
+                continue
+
+            leave_start = date.fromisoformat(leave_request["start_date"])
+            leave_end = date.fromisoformat(leave_request["end_date"])
+
+            overlap_start = max(leave_start, period_start)
+            overlap_end = min(leave_end, period_end)
+
+            current_date = overlap_start
+
+            while current_date <= overlap_end:
+                weekday_name = current_date.strftime("%A").lower()
+
+                if (
+                    weekday_name in scheduled_days
+                    and current_date not in holiday_dates
+                ):
+                    unpaid_dates.add(current_date)
+
+                current_date += timedelta(days=1)
+
+        return len(unpaid_dates)
+
+    @staticmethod
+    def count_scheduled_working_days(
+        working_days: list[str],
+        holidays: list[dict],
+        period_start: date,
+        period_end: date,
+    ) -> int:
+        if period_end < period_start:
+            raise ValueError("period_end cannot be before period_start")
+
+        scheduled_weekdays = {
+            day.strip().lower()
+            for day in working_days
+        }
+
+        valid_weekdays = {
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday",
+            "sunday",
+        }
+
+        if not scheduled_weekdays:
+            raise ValueError("working_days must contain at least one weekday")
+
+        if not scheduled_weekdays.issubset(valid_weekdays):
+            raise ValueError("working_days contains an invalid weekday")
+
+        holiday_dates = {
+            date.fromisoformat(holiday["holiday_date"])
+            for holiday in holidays
+            if holiday.get("status") == "active"
+            and holiday.get("holiday_date")
+        }
+
+        total = 0
+        current_date = period_start
+
+        while current_date <= period_end:
+            weekday_name = current_date.strftime("%A").lower()
+
+            if (
+                weekday_name in scheduled_weekdays
+                and current_date not in holiday_dates
+            ):
+                total += 1
+
+            current_date += timedelta(days=1)
+
+        return total

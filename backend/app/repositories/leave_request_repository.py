@@ -376,3 +376,34 @@ class LeaveRequestRepository:
 
         return await cursor.to_list(length=None)
 
+
+    async def get_approved_overlapping(
+        self,
+        organization_id: str,
+        employee_id: str,
+        start_date,
+        end_date,
+    ):
+        if (
+            not ObjectId.is_valid(organization_id)
+            or not ObjectId.is_valid(employee_id)
+        ):
+            return []
+
+        if hasattr(start_date, "isoformat"):
+            start_date = start_date.isoformat()
+
+        if hasattr(end_date, "isoformat"):
+            end_date = end_date.isoformat()
+
+        cursor = self.collection.find(
+            {
+                "organization_id": ObjectId(organization_id),
+                "employee_id": ObjectId(employee_id),
+                "status": "approved",
+                "start_date": {"$lte": end_date},
+                "end_date": {"$gte": start_date},
+            }
+        )
+
+        return await cursor.to_list(length=None)
