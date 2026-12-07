@@ -326,3 +326,88 @@ class PayrollService:
             payroll_run_id,
             employee_results,
         )
+
+    async def update_payroll_status(
+        self,
+        organization_id: str,
+        payroll_run_id: str,
+        new_status: str,
+        remarks: str | None = None,
+    ):
+        payroll_run = await self.get_by_id(
+            organization_id,
+            payroll_run_id,
+        )
+
+        if not payroll_run:
+            raise ValueError("Payroll run not found")
+
+        current_status = payroll_run.get("status")
+
+        allowed_transitions = {
+            "draft": {"pending_approval"},
+            "pending_approval": {"approved", "rejected"},
+        }
+
+        if new_status not in allowed_transitions.get(current_status, set()):
+            raise ValueError(
+                f"Cannot change payroll status from "
+                f"{current_status} to {new_status}"
+            )
+
+        if current_status == "draft" and new_status == "pending_approval":
+            if not payroll_run.get("employee_results"):
+                raise ValueError(
+                    "Calculate payroll before submitting for approval"
+                )
+
+        updated_run = await self.repository.update_status(
+            organization_id=organization_id,
+            payroll_run_id=payroll_run_id,
+            expected_status=current_status,
+            new_status=new_status,
+            remarks=remarks,
+        )
+
+        if not updated_run:
+            raise ValueError(
+                "Payroll status was not updated; it may have changed concurrently"
+            )
+
+        return updated_run
+
+    async def get_employee_payslip(
+        self,
+        organization_id: str,
+        payroll_run_id: str,
+        employee_id: str,
+    ) -> dict:
+        payroll_run = await self.get_by_id(
+            organization_id,
+            payroll_run_id,
+        )
+
+        if not payroll_run:
+            raise ValueError("Payroll run not found")
+
+        if payroll_run.get("status") != "approved":
+            raise ValueError("Payslip is only available for approved payroll runs")
+
+        employee_result = next(
+            (
+                result
+                for result in payroll_run.get("employee_results", [])
+                if result.get("employee_id") == employee_id
+            ),
+            None,
+        )
+
+        if not employee_result:
+            raise ValueError("Payslip not found for this employee")
+
+        return {
+            "payroll_run_id": payroll_run_id,
+            "period_start": payroll_run["period_start"],
+            "period_end": payroll_run["period_end"],
+            **employee_result,
+        }

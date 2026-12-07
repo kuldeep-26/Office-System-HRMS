@@ -134,3 +134,42 @@ class PayrollRepository:
         )
 
         return self._serialize_document(documents)
+
+    async def update_status(
+        self,
+        organization_id: str,
+        payroll_run_id: str,
+        expected_status: str,
+        new_status: str,
+        remarks: str | None = None,
+    ):
+        if not ObjectId.is_valid(organization_id):
+            return None
+
+        if not ObjectId.is_valid(payroll_run_id):
+            return None
+
+        update_fields = {
+            "status": new_status,
+            "updated_at": datetime.now(timezone.utc),
+        }
+
+        if remarks is not None:
+            update_fields["status_remarks"] = remarks
+
+        result = await self.collection.update_one(
+            {
+                "_id": ObjectId(payroll_run_id),
+                "organization_id": ObjectId(organization_id),
+                "status": expected_status,
+            },
+            {"$set": update_fields},
+        )
+
+        if result.modified_count != 1:
+            return None
+
+        return await self.get_by_id(
+            organization_id,
+            payroll_run_id,
+        )
