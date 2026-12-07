@@ -31,6 +31,7 @@ from app.api.routes import salary_structures
 from app.api.routes import payroll
 from app.api.routes import projects
 from app.api.routes import tasks
+from app.api.routes.notifications import router as notifications_router
 
 
 @asynccontextmanager
@@ -194,4 +195,9 @@ app.include_router(
 app.include_router(
     tasks.router,
     prefix="/api/v1"
+)
+
+app.include_router(
+    notifications_router,
+    prefix="/api/v1",
 )

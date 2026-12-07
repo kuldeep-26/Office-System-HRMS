@@ -1,6 +1,7 @@
 from bson import ObjectId
 
 from app.repositories.task_repository import TaskRepository
+from app.services.notification_service import NotificationService
 
 
 class TaskService:
@@ -95,7 +96,12 @@ class TaskService:
 
         return task
 
-    async def create_task(self, organization_id: str, created_by: str, task_data: dict):
+    async def create_task(
+        self,
+        organization_id: str,
+        created_by: str,
+        task_data: dict,
+    ):
         await self._validate_organization(organization_id)
 
         project = await self._get_project(
@@ -124,8 +130,24 @@ class TaskService:
             )
 
         task_data["created_by"] = created_by
+
+        # Save the task first.
         task = await self.repository.create(organization_id, task_data)
-        return self._serialize(task)
+        serialized_task = self._serialize(task)
+
+        # Notify the assigned employee after the task has been saved.
+
+        notification_service = NotificationService(self.db)
+        await notification_service.create_for_employee(
+            organization_id=organization_id,
+            employee_id=str(task_data["assignee_id"]),
+            notification_type="task_assigned",
+            title="New task assigned",
+            message=f'You have been assigned a task: {task_data["title"]}',
+            related_task_id=serialized_task["id"],
+        )
+
+        return serialized_task
 
     async def get_task(
         self,
@@ -190,8 +212,16 @@ class TaskService:
             existing["project_id"],
         )
 
-        assignee_id = update_data.get("assignee_id", existing["assignee_id"])
-        await self._validate_assignee(organization_id, assignee_id, project)
+        previous_assignee_id = str(existing["assignee_id"])
+        new_assignee_id = str(
+            update_data.get("assignee_id", existing["assignee_id"])
+        )
+
+        await self._validate_assignee(
+            organization_id,
+            new_assignee_id,
+            project,
+        )
 
         task = await self.repository.update(
             organization_id,
@@ -202,7 +232,23 @@ class TaskService:
         if not task:
             return None
 
-        return self._serialize(task)
+        serialized_task = self._serialize(task)
+
+        # Notify the new assignee only when the assignment actually changed.
+        if new_assignee_id != previous_assignee_id:
+            from app.services.notification_service import NotificationService
+
+            notification_service = NotificationService(self.db)
+            await notification_service.create_for_employee(
+                organization_id=organization_id,
+                employee_id=new_assignee_id,
+                notification_type="task_assigned",
+                title="Task assigned to you",
+                message=f'You have been assigned a task: {serialized_task["title"]}',
+                related_task_id=serialized_task["id"],
+            )
+
+        return serialized_task
 
     async def update_task_status(
         self,
@@ -260,4 +306,27 @@ class TaskService:
         if not task:
             return None
 
-        return self._serialize(task)
+        serialized_task = self._serialize(task)
+
+        # Notify the creator, unless they are the user who changed the status.
+        creator_user_id = str(existing["created_by"])
+        if creator_user_id != changed_by:
+            from app.repositories.notification_repository import (
+                NotificationRepository,
+            )
+
+            notification_repository = NotificationRepository(self.db)
+            await notification_repository.create({
+                "organization_id": ObjectId(organization_id),
+                "recipient_user_id": ObjectId(creator_user_id),
+                "notification_type": "task_status_changed",
+                "title": "Task status updated",
+                "message": (
+                    f'Task "{serialized_task["title"]}" status changed '
+                    f'from {current_status} to {new_status}.'
+                ),
+                "related_task_id": ObjectId(serialized_task["id"]),
+                "is_read": False,
+            })
+
+        return serialized_task
