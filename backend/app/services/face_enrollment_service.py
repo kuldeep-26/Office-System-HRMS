@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 from bson import ObjectId
 from fastapi import HTTPException
-
+from app.services.face_analysis_service import FaceAnalysisService
 from app.repositories.face_enrollment_repository import (
     FaceEnrollmentRepository
 )
@@ -286,6 +286,25 @@ class FaceEnrollmentService:
             raise HTTPException(
                 status_code=409,
                 detail="A face photo has already been uploaded"
+            )
+
+        # Read and analyze the uploaded image before storing it
+        image_bytes = await file.read()
+
+        if len(image_bytes) > 5 * 1024 * 1024:
+            raise HTTPException(
+                status_code=413,
+                detail="Face photo exceeds the 5 MB limit"
+            )
+
+        await file.seek(0)
+
+        analysis = FaceAnalysisService().analyze_image(image_bytes)
+
+        if analysis["face_count"] != 1:
+            raise HTTPException(
+                status_code=400,
+                detail="The uploaded photo must contain exactly one face"
             )
 
         # Save encrypted photo
