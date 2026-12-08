@@ -533,3 +533,61 @@ class AttendanceRepository:
 
         return await cursor.to_list(length=limit)
 
+
+    async def count_checked_in_today(
+        self,
+        organization_id: str,
+        start_utc: datetime,
+        end_utc: datetime,
+    ) -> int:
+        if not ObjectId.is_valid(organization_id):
+            return 0
+
+        org_id = ObjectId(organization_id)
+
+        pipeline = [
+            {
+                "$match": {
+                    "organization_id": org_id,
+                    "event_type": "check_in",
+                    "event_time": {
+                        "$gte": start_utc,
+                        "$lt": end_utc,
+                    },
+                }
+            },
+            {
+                "$lookup": {
+                    "from": "attendance_corrections",
+                    "localField": "_id",
+                    "foreignField": "original_event_id",
+                    "pipeline": [
+                        {
+                            "$match": {
+                                "organization_id": org_id,
+                                "status": "applied",
+                            }
+                        }
+                    ],
+                    "as": "superseding_corrections",
+                }
+            },
+            {
+                "$match": {
+                    "superseding_corrections": {"$eq": []}
+                }
+            },
+            {
+                "$group": {
+                    "_id": "$employee_id"
+                }
+            },
+            {
+                "$count": "total"
+            },
+        ]
+
+        cursor = await self.collection.aggregate(pipeline)
+        result = await cursor.to_list(length=1)
+
+        return result[0]["total"] if result else 0

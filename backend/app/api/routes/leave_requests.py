@@ -112,6 +112,21 @@ async def get_my_leave_requests(
             detail=str(exc),
         )
 
+@router.get("/pending-count")
+async def get_pending_leave_request_count(
+    current_user=Depends(
+        require_permission("leave_request:review")
+    ),
+    service: LeaveRequestService = Depends(
+        get_leave_request_service
+    ),
+):
+    return {
+        "total": await service.get_pending_request_count(
+            str(current_user["organization_id"])
+        )
+    }
+
 # ---------------------------------------------------------
 # UPDATE PENDING LEAVE REQUEST
 # ---------------------------------------------------------

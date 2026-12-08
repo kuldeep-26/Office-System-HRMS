@@ -144,3 +144,17 @@ class TaskRepository:
         )
 
         return await self.get_by_id(organization_id, task_id)
+
+    async def count_open_by_organization(
+        self,
+        organization_id: str,
+    ) -> int:
+        if not ObjectId.is_valid(organization_id):
+            return 0
+
+        return await self.collection.count_documents({
+            "organization_id": ObjectId(organization_id),
+            "status": {
+                "$in": ["todo", "in_progress"]
+            },
+        })

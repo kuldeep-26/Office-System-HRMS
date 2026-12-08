@@ -50,6 +50,16 @@ async def get_all_tasks(
         limit=limit,
     )
 
+@router.get("/open-count")
+async def get_open_task_count(
+    current_user=Depends(require_permission("task:read")),
+    service: TaskService = Depends(get_task_service),
+):
+    return {
+        "total": await service.get_open_task_count(
+            str(current_user["organization_id"])
+        )
+    }
 
 @router.get("/{task_id}")
 async def get_task(

@@ -233,3 +233,13 @@ class EmployeeService:
         )
 
         return self._serialize(employee)
+
+    async def get_employee_count(
+        self,
+        organization_id: str
+    ) -> int:
+        await self._validate_organization(organization_id)
+
+        return await self.repository.count_by_organization(
+            organization_id
+        )

@@ -51,6 +51,16 @@ async def get_all_employees(
         limit
     )
 
+@router.get("/count")
+async def get_employee_count(
+    current_user=Depends(require_permission("employee:read")),
+    service: EmployeeService = Depends(get_employee_service),
+):
+    return {
+        "total": await service.get_employee_count(
+            str(current_user["organization_id"])
+        )
+    }
 
 @router.get("/{employee_id}")
 async def get_employee(

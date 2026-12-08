@@ -330,3 +330,13 @@ class TaskService:
             })
 
         return serialized_task
+
+    async def get_open_task_count(
+        self,
+        organization_id: str,
+    ) -> int:
+        await self._validate_organization(organization_id)
+
+        return await self.repository.count_open_by_organization(
+            organization_id
+        )

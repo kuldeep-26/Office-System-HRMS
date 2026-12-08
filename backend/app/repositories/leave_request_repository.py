@@ -407,3 +407,15 @@ class LeaveRequestRepository:
         )
 
         return await cursor.to_list(length=None)
+
+    async def count_pending_by_organization(
+        self,
+        organization_id: str,
+    ) -> int:
+        if not ObjectId.is_valid(organization_id):
+            return 0
+
+        return await self.collection.count_documents({
+            "organization_id": ObjectId(organization_id),
+            "status": "pending",
+        })

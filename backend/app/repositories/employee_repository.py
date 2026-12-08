@@ -168,3 +168,11 @@ class EmployeeRepository:
         })
 
         return result.deleted_count > 0
+
+    async def count_by_organization(
+        self,
+        organization_id: str
+    ) -> int:
+        return await self.collection.count_documents({
+            "organization_id": ObjectId(organization_id)
+        })

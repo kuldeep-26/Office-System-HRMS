@@ -1,5 +1,5 @@
-
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
+from zoneinfo import ZoneInfo
 from uuid import uuid4
 import logging
 
@@ -329,3 +329,32 @@ class AttendanceService:
         )
 
         return records
+
+
+    async def get_checked_in_today_count(
+        self,
+        organization_id: str,
+    ) -> int:
+        await self._validate_organization(organization_id)
+
+        today = datetime.now(
+            ZoneInfo("Asia/Kolkata")
+        ).date()
+
+        start_local = datetime(
+            today.year,
+            today.month,
+            today.day,
+            tzinfo=ZoneInfo("Asia/Kolkata"),
+        )
+
+        end_local = start_local + timedelta(days=1)
+
+        start_utc = start_local.astimezone(timezone.utc)
+        end_utc = end_local.astimezone(timezone.utc)
+
+        return await self.repository.count_checked_in_today(
+            organization_id=organization_id,
+            start_utc=start_utc,
+            end_utc=end_utc,
+        )

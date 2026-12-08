@@ -966,3 +966,14 @@ class LeaveRequestService:
             self._serialize_request(item)
             for item in requests
         ]
+
+
+    async def get_pending_request_count(
+        self,
+        organization_id: str,
+    ) -> int:
+        await self._validate_organization(organization_id)
+
+        return await self.request_repo.count_pending_by_organization(
+            organization_id
+        )

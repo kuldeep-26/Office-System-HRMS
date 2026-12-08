@@ -274,6 +274,27 @@ async def get_my_attendance_history(
 # ORGANIZATION ATTENDANCE HISTORY
 # --------------------------------------------------
 
+@router.get("/today-count")
+async def get_checked_in_today_count(
+    current_user=Depends(
+        require_permission("attendance:organization_read")
+    ),
+    service: AttendanceService = Depends(
+        get_attendance_service
+    ),
+):
+    try:
+        total = await service.get_checked_in_today_count(
+            organization_id=str(
+                current_user["organization_id"]
+            )
+        )
+
+        return {"total": total}
+
+    except (ValueError, PermissionError) as exc:
+        handle_attendance_error(exc)
+
 @router.get(
     "/organization",
     response_model=list[AttendanceResponse]
