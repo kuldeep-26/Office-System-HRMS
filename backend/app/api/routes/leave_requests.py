@@ -112,6 +112,39 @@ async def get_my_leave_requests(
             detail=str(exc),
         )
 
+@router.get("/")
+async def get_organization_leave_requests(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100),
+    request_status: str | None = Query(
+        default=None,
+        alias="status",
+        pattern="^(pending|approved|rejected|cancelled)$",
+    ),
+    employee_id: str | None = Query(default=None),
+    current_user=Depends(
+        require_permission("leave_request:review")
+    ),
+    service: LeaveRequestService = Depends(
+        get_leave_request_service
+    ),
+):
+    try:
+        return await service.get_organization_requests(
+            str(current_user["organization_id"]),
+            skip=skip,
+            limit=limit,
+            status=request_status,
+            employee_id=employee_id,
+        )
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        )
+
+
 @router.get("/pending-count")
 async def get_pending_leave_request_count(
     current_user=Depends(

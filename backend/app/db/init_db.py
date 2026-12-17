@@ -105,6 +105,12 @@ async def seed_system_permissions(db):
         ("leave_balance:transaction_create", "leave_balances", "Create leave balance transactions"),
         ("leave_balance:transaction_read", "leave_balances", "View leave balance transaction history"),
 
+        # Salary Structures
+        ("salary_structure:create", "salary_structures", "Create salary structures"),
+        ("salary_structure:read", "salary_structures", "View salary structures"),
+        ("salary_structure:update", "salary_structures", "Update salary structures"),
+        ("salary_structure:delete", "salary_structures", "Delete salary structures"),
+
         # Payroll
         ("payroll:read", "payroll", "View payroll"),
         ("payroll:manage", "payroll", "Manage payroll"),
@@ -125,6 +131,10 @@ async def seed_system_permissions(db):
         ("project:read", "projects", "View projects"),
         ("project:update", "projects", "Update projects"),
         ("project:delete", "projects", "Delete projects"),
+
+        # Notifications
+        ("notification:read", "notifications", "View notifications"),
+        ("notification:update", "notifications", "Mark notifications as read"),
     ]
 
     for permission_key, module, description in permissions:

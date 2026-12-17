@@ -967,6 +967,29 @@ class LeaveRequestService:
             for item in requests
         ]
 
+    async def get_organization_requests(
+        self,
+        organization_id: str,
+        skip: int = 0,
+        limit: int = 20,
+        status: str | None = None,
+        employee_id: str | None = None,
+    ):
+        await self._validate_organization(organization_id)
+
+        requests = await self.request_repo.get_all(
+            organization_id,
+            skip=skip,
+            limit=limit,
+            status=status,
+            employee_id=employee_id,
+        )
+
+        return [
+            self._serialize_request(item)
+            for item in requests
+        ]
+
 
     async def get_pending_request_count(
         self,

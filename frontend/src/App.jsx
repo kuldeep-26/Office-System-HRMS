@@ -1,308 +1,146 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import "./App.css";
-import Sidebar from "./Sidebar";
-import DashboardHeader from "./DashboardHeader";
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+import "./components/common/common.css";
+import Sidebar from "./components/layout/Sidebar";
+import DashboardHeader from "./components/layout/DashboardHeader";
+import Toast from "./components/common/Toast";
+import Overview from "./pages/Overview/Overview";
+import Employees from "./pages/Employees/Employees";
+import Attendance from "./pages/Attendance/Attendance";
+import Leave from "./pages/Leave/Leave";
+import Departments from "./pages/Departments/Departments";
+import Designations from "./pages/Designations/Designations";
+import Branches from "./pages/Branches/Branches";
+import Documents from "./pages/Documents/Documents";
+import Payroll from "./pages/Payroll/Payroll";
+import Projects from "./pages/Projects/Projects";
+import Tasks from "./pages/Tasks/Tasks";
+import Notifications from "./pages/Notifications/Notifications";
+import { useAuth } from "./hooks/useAuth";
+import { useDashboard } from "./hooks/useDashboard";
 
 function App() {
   const [organizationId, setOrganizationId] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-  const [isAuthenticated, setIsAuthenticated] = useState(() =>
-    Boolean(sessionStorage.getItem("access_token")),
-  );
   const [activeSection, setActiveSection] = useState("Overview");
+  const [toasts, setToasts] = useState([]);
 
-  const [employeeCount, setEmployeeCount] = useState(null);
-  const [employeeCountLoading, setEmployeeCountLoading] = useState(false);
-  const [employeeCountError, setEmployeeCountError] = useState("");
+  const {
+    isAuthenticated,
+    user,
+    loginError,
+    isLoggingIn,
+    login,
+    logout,
+  } = useAuth();
 
-  const [checkedInToday, setCheckedInToday] = useState(null);
-  const [attendanceLoading, setAttendanceLoading] = useState(false);
-  const [attendanceError, setAttendanceError] = useState("");
+  const {
+    metrics,
+    isRefreshing,
+    refreshFeedback,
+    clearRefreshFeedback,
+    refreshDashboard,
+    refreshMetric,
+  } = useDashboard(isAuthenticated);
 
-  const [pendingLeaveCount, setPendingLeaveCount] = useState(null);
-  const [leaveLoading, setLeaveLoading] = useState(false);
-  const [leaveError, setLeaveError] = useState("");
+  const dismissToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
 
-  const [openTaskCount, setOpenTaskCount] = useState(null);
-  const [tasksLoading, setTasksLoading] = useState(false);
-  const [tasksError, setTasksError] = useState("");
-
-  const refreshDashboard = async () => {
-    const token = sessionStorage.getItem("access_token");
-
-    if (!token) {
-      return;
-    }
-
-    try {
-      const [
-        employeeResponse,
-        attendanceResponse,
-        leaveResponse,
-        taskResponse,
-      ] = await Promise.all([
-        fetch(`${API_BASE_URL}/employees/count`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }),
-
-        fetch(`${API_BASE_URL}/attendance/today-count`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }),
-
-        fetch(`${API_BASE_URL}/leave-requests/pending-count`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }),
-
-        fetch(`${API_BASE_URL}/tasks/open-count`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }),
-      ]);
-
-      const responses = [
-        employeeResponse,
-        attendanceResponse,
-        leaveResponse,
-        taskResponse,
-      ];
-
-      if (responses.some((response) => !response.ok)) {
-        throw new Error("Unable to refresh dashboard data.");
-      }
-
-      const [employeeData, attendanceData, leaveData, taskData] =
-        await Promise.all(responses.map((response) => response.json()));
-
-      setEmployeeCount(employeeData.total);
-      setCheckedInToday(attendanceData.total);
-      setPendingLeaveCount(leaveData.total);
-      setOpenTaskCount(taskData.total);
-    } catch (error) {
-      console.error("Dashboard refresh failed:", error);
-    }
-  };
+  const addToast = useCallback((message, type = "info") => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setToasts((prev) => [...prev, { id, message, type }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((item) => item.id !== id));
+    }, 4000);
+  }, []);
 
   async function handleSubmit(event) {
     event.preventDefault();
-    setError("");
-    setIsLoading(true);
-
-    try {
-      const response = await fetch(`${API_BASE_URL}/auth/login`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          organization_id: organizationId.trim(),
-          email: email.trim(),
-          password,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          data.detail || "Unable to sign in. Please check your credentials.",
-        );
-      }
-
-      sessionStorage.setItem("access_token", data.access_token);
-      sessionStorage.setItem("auth_user", JSON.stringify(data.user));
-
-      setError("");
-      setIsAuthenticated(true);
-    } catch (err) {
-      setError(err.message || "Could not connect to the server.");
-    } finally {
-      setIsLoading(false);
+    const ok = await login({ organizationId, email, password });
+    if (ok) {
+      setPassword("");
+      setActiveSection("Overview");
+      addToast("Signed in successfully.", "success");
     }
   }
 
-  useEffect(() => {
-    if (!isAuthenticated) {
-      return;
-    }
+  function handleLogout() {
+    logout();
+    setActiveSection("Overview");
+  }
 
-    async function fetchEmployeeCount() {
-      setEmployeeCountLoading(true);
-      setEmployeeCountError("");
-
-      try {
-        const token = sessionStorage.getItem("access_token");
-
-        const response = await fetch(`${API_BASE_URL}/employees/count`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.detail || "Unable to load employee count.");
-        }
-
-        setEmployeeCount(data.total);
-      } catch (err) {
-        setEmployeeCountError(
-          err.message || "Could not connect to the server.",
+  function renderSection() {
+    switch (activeSection) {
+      case "Overview":
+        return (
+          <Overview
+            metrics={metrics}
+            isRefreshing={isRefreshing}
+            refreshFeedback={refreshFeedback}
+            onRefresh={refreshDashboard}
+            onDismissFeedback={clearRefreshFeedback}
+            onNavigate={setActiveSection}
+          />
         );
-      } finally {
-        setEmployeeCountLoading(false);
-      }
-    }
-
-    fetchEmployeeCount();
-  }, [isAuthenticated]);
-
-  useEffect(() => {
-    if (!isAuthenticated) {
-      return;
-    }
-
-    async function fetchAttendanceCount() {
-      setAttendanceLoading(true);
-      setAttendanceError("");
-
-      try {
-        const token = sessionStorage.getItem("access_token");
-
-        const response = await fetch(`${API_BASE_URL}/attendance/today-count`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.detail || "Unable to load attendance count.");
-        }
-
-        setCheckedInToday(data.total);
-      } catch (err) {
-        setAttendanceError(err.message || "Could not connect to the server.");
-      } finally {
-        setAttendanceLoading(false);
-      }
-    }
-
-    fetchAttendanceCount();
-  }, [isAuthenticated]);
-
-  useEffect(() => {
-    if (!isAuthenticated) {
-      return;
-    }
-
-    async function fetchPendingLeaveCount() {
-      setLeaveLoading(true);
-      setLeaveError("");
-
-      try {
-        const token = sessionStorage.getItem("access_token");
-
-        const response = await fetch(
-          `${API_BASE_URL}/leave-requests/pending-count`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          },
+      case "Employees":
+        return (
+          <Employees
+            onNotify={addToast}
+            onEmployeeChanged={() => refreshMetric("employees")}
+          />
         );
-
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(
-            data.detail || "Unable to load pending leave requests.",
-          );
-        }
-
-        setPendingLeaveCount(data.total);
-      } catch (err) {
-        setLeaveError(err.message || "Could not connect to the server.");
-      } finally {
-        setLeaveLoading(false);
-      }
+      case "Attendance":
+        return (
+          <Attendance
+            onNotify={addToast}
+            onAttendanceChanged={() => refreshMetric("attendance")}
+          />
+        );
+      case "Leave":
+        return (
+          <Leave
+            onNotify={addToast}
+            onLeaveChanged={() => refreshMetric("leave")}
+          />
+        );
+      case "Departments":
+        return <Departments onNotify={addToast} />;
+      case "Designations":
+        return <Designations onNotify={addToast} />;
+      case "Branches":
+        return <Branches onNotify={addToast} />;
+      case "Documents":
+        return <Documents user={user} onNotify={addToast} />;
+      case "Payroll":
+        return <Payroll onNotify={addToast} />;
+      case "Projects":
+        return <Projects onNotify={addToast} />;
+      case "Tasks":
+        return (
+          <Tasks
+            onNotify={addToast}
+            onTasksChanged={() => refreshMetric("tasks")}
+          />
+        );
+      case "Notifications":
+        return <Notifications onNotify={addToast} />;
+      default:
+        return (
+          <Overview
+            metrics={metrics}
+            isRefreshing={isRefreshing}
+            refreshFeedback={refreshFeedback}
+            onRefresh={refreshDashboard}
+            onDismissFeedback={clearRefreshFeedback}
+            onNavigate={setActiveSection}
+          />
+        );
     }
-
-    fetchPendingLeaveCount();
-  }, [isAuthenticated]);
-
-  useEffect(() => {
-    if (!isAuthenticated) {
-      return;
-    }
-
-    async function fetchOpenTaskCount() {
-      setTasksLoading(true);
-      setTasksError("");
-
-      try {
-        const token = sessionStorage.getItem("access_token");
-
-        const response = await fetch(`${API_BASE_URL}/tasks/open-count`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.detail || "Unable to load open task count.");
-        }
-
-        setOpenTaskCount(data.total);
-      } catch (err) {
-        setTasksError(err.message || "Could not connect to the server.");
-      } finally {
-        setTasksLoading(false);
-      }
-    }
-
-    fetchOpenTaskCount();
-  }, [isAuthenticated]);
+  }
 
   if (isAuthenticated) {
-    const user = JSON.parse(sessionStorage.getItem("auth_user") || "{}");
-
-    const navigationItems = [
-      "Overview",
-      "Employees",
-      "Attendance",
-      "Leave",
-      "Departments",
-      "Designations",
-      "Branches",
-      "Documents",
-      "Payroll",
-      "Projects",
-      "Tasks",
-      "Notifications",
-    ];
-
-    function handleLogout() {
-      sessionStorage.removeItem("access_token");
-      sessionStorage.removeItem("auth_user");
-      setIsAuthenticated(false);
-    }
-
     return (
       <main className="dashboard-layout">
         <Sidebar
@@ -313,103 +151,14 @@ function App() {
         <section className="dashboard-main">
           <DashboardHeader
             activeSection={activeSection}
-            userEmail={user.email}
+            userEmail={user?.email}
             onLogout={handleLogout}
           />
 
-          <div className="dashboard-content">
-            {activeSection === "Overview" ? (
-              <>
-                <h1>Welcome to Office HRMS</h1>
-                <p className="dashboard-description">
-                  Your organization’s people and operations workspace.
-                </p>
-
-                <button type="button" onClick={refreshDashboard}>
-                  Refresh
-                </button>
-
-                <div className="dashboard-cards">
-                  <article className="dashboard-card">
-                    <span>Employees</span>
-
-                    <strong>
-                      {employeeCountLoading
-                        ? "Loading..."
-                        : employeeCountError
-                          ? "—"
-                          : (employeeCount ?? "—")}
-                    </strong>
-
-                    <p>
-                      {employeeCountError
-                        ? employeeCountError
-                        : "Total employee records in your organization."}
-                    </p>
-                  </article>
-
-                  <article className="dashboard-card">
-                    <span>Attendance</span>
-
-                    <strong>
-                      {attendanceLoading
-                        ? "Loading..."
-                        : attendanceError
-                          ? "—"
-                          : (checkedInToday ?? "—")}
-                    </strong>
-
-                    <p>
-                      {attendanceError
-                        ? attendanceError
-                        : "Employees checked in today."}
-                    </p>
-                  </article>
-
-                  <article className="dashboard-card">
-                    <span>Leave requests</span>
-
-                    <strong>
-                      {leaveLoading
-                        ? "Loading..."
-                        : leaveError
-                          ? "—"
-                          : (pendingLeaveCount ?? "—")}
-                    </strong>
-
-                    <p>{leaveError ? leaveError : "Pending leave requests."}</p>
-                  </article>
-
-                  <article className="dashboard-card">
-                    <span>Tasks</span>
-
-                    <strong>
-                      {tasksLoading
-                        ? "Loading..."
-                        : tasksError
-                          ? "—"
-                          : (openTaskCount ?? "—")}
-                    </strong>
-
-                    <p>
-                      {tasksError
-                        ? tasksError
-                        : "Open tasks in your organization."}
-                    </p>
-                  </article>
-                </div>
-              </>
-            ) : (
-              <div className="dashboard-placeholder">
-                <h1>{activeSection}</h1>
-                <p>
-                  The {activeSection.toLowerCase()} page is not built yet. We’ll
-                  add it in a later step.
-                </p>
-              </div>
-            )}
-          </div>
+          <div className="dashboard-content">{renderSection()}</div>
         </section>
+
+        <Toast toasts={toasts} onDismiss={dismissToast} />
       </main>
     );
   }
@@ -461,14 +210,14 @@ function App() {
               required
             />
 
-            {error && (
+            {loginError && (
               <p className="login-error" role="alert">
-                {error}
+                {loginError}
               </p>
             )}
 
-            <button type="submit" disabled={isLoading}>
-              {isLoading ? "Signing in..." : "Sign in"}
+            <button type="submit" disabled={isLoggingIn}>
+              {isLoggingIn ? "Signing in..." : "Sign in"}
             </button>
           </form>
 

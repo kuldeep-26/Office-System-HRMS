@@ -426,6 +426,25 @@ h1 {
   }
 }
 
+#root {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  text-align: left;
+  border-inline: none;
+}
+
+.dashboard-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card-error-text {
+  color: #dc2626 !important;
+}
+
 .dashboard-topbar h2 {
   color: #172033;
 }

@@ -82,6 +82,9 @@ ROLE_PERMISSION_MAPPING = {
         "project:delete",
 
         "face_enrollment:read",
+
+        "notification:read",
+        "notification:update",
     ],
 
     "hr_manager": [
@@ -132,6 +135,9 @@ ROLE_PERMISSION_MAPPING = {
         "document:read",
 
         "face_enrollment:read",
+
+        "notification:read",
+        "notification:update",
     ],
 
     "manager": [
@@ -161,6 +167,9 @@ ROLE_PERMISSION_MAPPING = {
         "project:create",
         "project:read",
         "project:update",
+
+        "notification:read",
+        "notification:update",
     ],
 
     "employee": [
@@ -181,5 +190,8 @@ ROLE_PERMISSION_MAPPING = {
         "document:read",
         "task:read",
         "project:read",
+
+        "notification:read",
+        "notification:update",
     ]
 }
