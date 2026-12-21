@@ -50,6 +50,11 @@ async def get_all_projects(
         organization_id=str(current_user["organization_id"]),
         skip=skip,
         limit=limit,
+        employee_id=(
+            current_user.get("employee_id")
+            if "employee" in set(current_user.get("role_names", []))
+            else None
+        ),
     )
 
 
@@ -68,6 +73,11 @@ async def get_project(
     project = await service.get_project(
         organization_id=str(current_user["organization_id"]),
         project_id=project_id,
+        employee_id=(
+            current_user.get("employee_id")
+            if "employee" in set(current_user.get("role_names", []))
+            else None
+        ),
     )
 
     if not project:

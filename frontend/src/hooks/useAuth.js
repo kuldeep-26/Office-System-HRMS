@@ -38,6 +38,27 @@ export function useAuth() {
 
     try {
       const data = await loginRequest({ organizationId, email, password });
+      const roles = Array.isArray(data.user?.role_names)
+        ? data.user.role_names
+        : [];
+
+      console.log("Received user roles:", roles);
+
+      const allowedRoles = [
+        "org_admin",
+        "hr_manager",
+        "manager"
+      ];
+
+      const hasAccess = roles.some(
+        (role) => allowedRoles.includes(role)
+      );
+
+      if (!hasAccess) {
+        throw new Error(
+          "This account is not authorized to access the admin portal."
+        );
+      }
       sessionStorage.setItem("access_token", data.access_token);
       sessionStorage.setItem("auth_user", JSON.stringify(data.user));
       setUser(data.user);

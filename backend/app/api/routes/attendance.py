@@ -2,6 +2,7 @@
 from fastapi import (
     APIRouter,
     Depends,
+    Header,
     HTTPException,
     Query,
     Request,
@@ -9,6 +10,7 @@ from fastapi import (
 )
 import logging
 from datetime import timezone
+from typing import Literal
 
 from app.db.dependencies import get_database
 from app.api.dependencies.permissions import require_permission
@@ -121,6 +123,10 @@ def handle_attendance_error(exc: Exception):
 )
 async def employee_check_in(
     attendance_data: AttendanceActionCreate,
+    client_source: Literal["web", "mobile"] = Header(
+        default="web",
+        alias="X-Client-Source",
+    ),
     current_user=Depends(
         require_permission("attendance:self_service")
     ),
@@ -141,7 +147,8 @@ async def employee_check_in(
             organization_id=str(current_user["organization_id"]),
             employee_id=employee_id,
             current_user=current_user,
-            idempotency_key=attendance_data.idempotency_key
+            idempotency_key=attendance_data.idempotency_key,
+            source=client_source,
         )
 
         return serialize_attendance(attendance)
@@ -173,6 +180,10 @@ async def employee_check_in(
 )
 async def employee_check_out(
     attendance_data: AttendanceActionCreate,
+    client_source: Literal["web", "mobile"] = Header(
+        default="web",
+        alias="X-Client-Source",
+    ),
     current_user=Depends(
         require_permission("attendance:self_service")
     ),
@@ -193,7 +204,8 @@ async def employee_check_out(
             organization_id=str(current_user["organization_id"]),
             employee_id=employee_id,
             current_user=current_user,
-            idempotency_key=attendance_data.idempotency_key
+            idempotency_key=attendance_data.idempotency_key,
+            source=client_source,
         )
 
         return serialize_attendance(attendance)

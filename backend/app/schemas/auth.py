@@ -28,11 +28,11 @@ class LoginRequest(BaseModel):
 
 
 class AuthUserResponse(BaseModel):
-
     id: str
     organization_id: str
     email: EmailStr
     role_ids: list[str] = Field(default_factory=list)
+    role_names: list[str] = Field(default_factory=list)
     employee_id: str | None = None
     status: str
 

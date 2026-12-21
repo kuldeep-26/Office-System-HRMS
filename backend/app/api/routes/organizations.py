@@ -56,6 +56,7 @@ async def create_organization(
             "slug": organization["slug"],
             "timezone": organization["timezone"],
             "currency": organization["currency"],
+            "working_days": organization.get("working_days", []),
             "status": organization["status"]
         }
 
@@ -97,6 +98,7 @@ async def get_organization(
             "slug": organization["slug"],
             "timezone": organization["timezone"],
             "currency": organization["currency"],
+            "working_days": organization.get("working_days", []),
             "status": organization["status"]
         }
 
@@ -136,6 +138,7 @@ async def update_organization(
             "slug": organization["slug"],
             "timezone": organization["timezone"],
             "currency": organization["currency"],
+            "working_days": organization.get("working_days", []),
             "status": organization["status"]
         }
 
@@ -177,6 +180,7 @@ async def update_organization_status(
             "slug": organization["slug"],
             "timezone": organization["timezone"],
             "currency": organization["currency"],
+            "working_days": organization.get("working_days", []),
             "status": organization["status"]
         }
 

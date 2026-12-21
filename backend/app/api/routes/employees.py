@@ -19,6 +19,32 @@ router = APIRouter(
 )
 
 
+def enforce_employee_self_scope(current_user: dict, employee_id: str) -> None:
+    """Employee accounts may only read their linked employee record."""
+    if (
+        "employee" in set(current_user.get("role_names", []))
+        and current_user.get("employee_id") != employee_id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You can only access your own employee profile",
+        )
+
+
+def employee_list_scope(current_user: dict) -> str | None:
+    """Return the linked profile ID for employee-role collection reads."""
+    if "employee" not in set(current_user.get("role_names", [])):
+        return None
+
+    employee_id = current_user.get("employee_id")
+    if not employee_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This account is not linked to an employee record",
+        )
+    return employee_id
+
+
 def get_employee_service(db=Depends(get_database)):
     return EmployeeService(db)
 
@@ -45,6 +71,14 @@ async def get_all_employees(
     current_user=Depends(require_permission("employee:read")),
     service: EmployeeService = Depends(get_employee_service),
 ):
+    scoped_employee_id = employee_list_scope(current_user)
+    if scoped_employee_id:
+        employee = await service.get_employee(
+            str(current_user["organization_id"]),
+            scoped_employee_id,
+        )
+        return [employee] if employee else []
+
     return await service.get_all_employees(
         str(current_user["organization_id"]),
         skip,
@@ -56,6 +90,12 @@ async def get_employee_count(
     current_user=Depends(require_permission("employee:read")),
     service: EmployeeService = Depends(get_employee_service),
 ):
+    if "employee" in set(current_user.get("role_names", [])):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Organization employee count is not available to employee accounts",
+        )
+
     return {
         "total": await service.get_employee_count(
             str(current_user["organization_id"])
@@ -70,6 +110,8 @@ async def get_employee(
 ):
     if not ObjectId.is_valid(employee_id):
         raise HTTPException(status_code=400, detail="Invalid employee ID")
+
+    enforce_employee_self_scope(current_user, employee_id)
 
     employee = await service.get_employee(
         str(current_user["organization_id"]),

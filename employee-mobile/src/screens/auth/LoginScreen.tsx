@@ -1,0 +1,239 @@
+import React, { useState } from "react";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+import { Button, HelperText, Surface, Text, TextInput } from "react-native-paper";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useAuth } from "../../context/AuthContext";
+
+const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/;
+
+export default function LoginScreen() {
+  const { login, isLoggingIn, loginError, clearLoginError } = useAuth();
+  const [organizationId, setOrganizationId] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [validationError, setValidationError] = useState("");
+
+  async function handleLogin() {
+    setValidationError("");
+    clearLoginError();
+
+    const trimmedOrg = organizationId.trim();
+    const trimmedEmail = email.trim();
+
+    if (!OBJECT_ID_REGEX.test(trimmedOrg)) {
+      setValidationError("Organization ID must be a valid 24-character ID.");
+      return;
+    }
+    if (!trimmedEmail || !trimmedEmail.includes("@")) {
+      setValidationError("Please enter a valid work email address.");
+      return;
+    }
+    if (!password) {
+      setValidationError("Please enter your password.");
+      return;
+    }
+
+    const ok = await login({
+      organization_id: trimmedOrg,
+      email: trimmedEmail,
+      password,
+    });
+
+    if (ok) {
+      setPassword("");
+    }
+  }
+
+  const displayedError = validationError || loginError;
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <ScrollView
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.brandRow}>
+            <View style={styles.brandMark}>
+              <Text style={styles.brandMarkText}>H</Text>
+            </View>
+            <View>
+              <Text variant="titleLarge" style={styles.brandTitle}>
+                Office HRMS
+              </Text>
+              <Text variant="labelSmall" style={styles.brandSub}>
+                EMPLOYEE SELF-SERVICE
+              </Text>
+            </View>
+          </View>
+
+          <Surface style={styles.card} elevation={1}>
+            <Text variant="headlineSmall" style={styles.heading}>
+              Welcome back
+            </Text>
+            <Text variant="bodyMedium" style={styles.subtitle}>
+              Sign in with your organization ID and employee credentials.
+            </Text>
+
+            <TextInput
+              label="Organization ID"
+              mode="outlined"
+              value={organizationId}
+              onChangeText={(text) => {
+                setOrganizationId(text);
+                setValidationError("");
+              }}
+              autoCapitalize="none"
+              autoCorrect={false}
+              placeholder="24-character organization ID"
+              style={styles.input}
+            />
+
+            <TextInput
+              label="Work Email"
+              mode="outlined"
+              value={email}
+              onChangeText={(text) => {
+                setEmail(text);
+                setValidationError("");
+              }}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoComplete="email"
+              placeholder="employee@company.com"
+              style={styles.input}
+            />
+
+            <TextInput
+              label="Password"
+              mode="outlined"
+              value={password}
+              onChangeText={(text) => {
+                setPassword(text);
+                setValidationError("");
+              }}
+              secureTextEntry={!showPassword}
+              autoCapitalize="none"
+              autoComplete="password"
+              right={
+                <TextInput.Icon
+                  icon={showPassword ? "eye-off" : "eye"}
+                  onPress={() => setShowPassword((prev) => !prev)}
+                />
+              }
+              style={styles.input}
+            />
+
+            {Boolean(displayedError) && (
+              <HelperText type="error" visible style={styles.errorText}>
+                {displayedError}
+              </HelperText>
+            )}
+
+            <Button
+              mode="contained"
+              onPress={handleLogin}
+              loading={isLoggingIn}
+              disabled={isLoggingIn}
+              style={styles.button}
+              contentStyle={styles.buttonContent}
+            >
+              {isLoggingIn ? "Signing in..." : "Sign in"}
+            </Button>
+          </Surface>
+
+          <Text variant="bodySmall" style={styles.footer}>
+            Connected to Office System HRMS
+          </Text>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+    backgroundColor: "#f4f6fb",
+  },
+  flex: {
+    flex: 1,
+  },
+  container: {
+    flexGrow: 1,
+    justifyContent: "center",
+    padding: 20,
+  },
+  brandRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 24,
+  },
+  brandMark: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: "#315bea",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  brandMarkText: {
+    color: "#ffffff",
+    fontSize: 22,
+    fontWeight: "800",
+  },
+  brandTitle: {
+    fontWeight: "700",
+    color: "#172033",
+  },
+  brandSub: {
+    color: "#315bea",
+    letterSpacing: 1.2,
+    fontWeight: "700",
+  },
+  card: {
+    backgroundColor: "#ffffff",
+    borderRadius: 18,
+    padding: 22,
+  },
+  heading: {
+    fontWeight: "700",
+    color: "#172033",
+    marginBottom: 6,
+  },
+  subtitle: {
+    color: "#687187",
+    marginBottom: 18,
+  },
+  input: {
+    marginBottom: 12,
+    backgroundColor: "#ffffff",
+  },
+  errorText: {
+    fontSize: 13,
+    marginBottom: 6,
+  },
+  button: {
+    marginTop: 8,
+    borderRadius: 10,
+  },
+  buttonContent: {
+    paddingVertical: 6,
+  },
+  footer: {
+    textAlign: "center",
+    color: "#8a92a5",
+    marginTop: 24,
+  },
+});

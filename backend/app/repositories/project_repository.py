@@ -83,10 +83,19 @@ class ProjectRepository:
         organization_id: str,
         skip: int = 0,
         limit: int = 20,
+        employee_id: str | None = None,
     ):
-        cursor = self.collection.find({
+        query = {
             "organization_id": ObjectId(organization_id),
-        }).sort("created_at", -1)
+        }
+        if employee_id is not None:
+            employee_object_id = ObjectId(employee_id)
+            query["$or"] = [
+                {"owner_id": employee_object_id},
+                {"member_ids": employee_object_id},
+            ]
+
+        cursor = self.collection.find(query).sort("created_at", -1)
 
         documents = await cursor.skip(skip).limit(limit).to_list(
             length=limit

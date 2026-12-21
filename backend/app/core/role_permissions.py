@@ -186,6 +186,8 @@ ROLE_PERMISSION_MAPPING = {
         "leave_request:cancel",
 
         "leave_balance:self_read",
+        "leave_type:read",
+        "holiday:read",
         "document:upload",
         "document:read",
         "task:read",

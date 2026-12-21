@@ -75,7 +75,8 @@ class AttendanceService:
         organization_id: str,
         employee_id: str,
         current_user: dict,
-        idempotency_key: str
+        idempotency_key: str,
+        source: str = "web",
     ):
         await self._validate_organization(organization_id)
         await self._validate_employee(organization_id, employee_id)
@@ -122,7 +123,7 @@ class AttendanceService:
                 "session_id": session_id,
                 "event_type": "check_in",
                 "event_time": event_time,
-                "source": "web",
+                "source": source,
                 "created_by_user_id": current_user["id"],
                 "idempotency_key": idempotency_key,
                 "session_open": True
@@ -173,7 +174,8 @@ class AttendanceService:
         organization_id: str,
         employee_id: str,
         current_user: dict,
-        idempotency_key: str
+        idempotency_key: str,
+        source: str = "web",
     ):
         await self._validate_organization(organization_id)
         await self._validate_employee(organization_id, employee_id)
@@ -218,7 +220,7 @@ class AttendanceService:
                     "session_id": open_session["session_id"],
                     "event_type": "check_out",
                     "event_time": datetime.now(timezone.utc),
-                    "source": "web",
+                    "source": source,
                     "created_by_user_id": current_user["id"],
                     "idempotency_key": idempotency_key
                 },

@@ -88,6 +88,7 @@ class ProjectService:
         self,
         organization_id: str,
         project_id: str,
+        employee_id: str | None = None,
     ):
         await self._validate_organization(organization_id)
 
@@ -96,13 +97,20 @@ class ProjectService:
             project_id,
         )
 
-        return self._serialize(project)
+        serialized = self._serialize(project)
+        if employee_id is not None and serialized and (
+            serialized.get("owner_id") != employee_id
+            and employee_id not in serialized.get("member_ids", [])
+        ):
+            return None
+        return serialized
 
     async def get_all_projects(
         self,
         organization_id: str,
         skip: int = 0,
         limit: int = 20,
+        employee_id: str | None = None,
     ):
         await self._validate_organization(organization_id)
 
@@ -110,6 +118,7 @@ class ProjectService:
             organization_id,
             skip,
             limit,
+            employee_id,
         )
 
         return [self._serialize(project) for project in projects]

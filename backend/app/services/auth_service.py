@@ -2,7 +2,7 @@ from app.core.security import (
     verify_password,
     create_access_token
 )
-
+from bson import ObjectId
 from app.repositories.user_repository import UserRepository
 
 
@@ -19,6 +19,7 @@ class InactiveAccountError(Exception):
 class AuthService:
 
     def __init__(self, db):
+        self.db = db
         self.user_repository = UserRepository(db)
 
     # -----------------------------------------
@@ -86,11 +87,29 @@ class AuthService:
             for role_id in user.get("role_ids", [])
         ]
 
+        roles = await self.db.roles.find({
+            "_id": {
+                "$in": [
+                    ObjectId(role_id)
+                    for role_id in role_ids
+                    if ObjectId.is_valid(role_id)
+                ]
+            },
+            "scope": "organization"
+        }).to_list(length=None)
+
+        role_names = [
+            role["name"]
+            for role in roles
+            if role.get("name")
+        ]
+
         safe_user = {
             "id": user_id,
             "organization_id": actual_organization_id,
             "email": user["email"],
             "role_ids": role_ids,
+            "role_names": role_names,
             "employee_id": (
                 str(user["employee_id"])
                 if user.get("employee_id")
