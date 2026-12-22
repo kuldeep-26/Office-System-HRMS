@@ -10,7 +10,7 @@ function Icon({ name, color, size }: { name: keyof typeof MaterialCommunityIcons
 }
 
 export default function TabLayout() {
-  const { isAuthenticated, isRestoring } = useAuth();
+  const { isRestoring } = useAuth();
   if (isRestoring) return <View style={{ flex: 1, justifyContent: "center" }}><ActivityIndicator /></View>;
   return (
     <Tabs screenOptions={{

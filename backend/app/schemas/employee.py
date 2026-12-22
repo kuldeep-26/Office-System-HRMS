@@ -28,6 +28,11 @@ class EmployeeCreate(BaseModel):
 
     # Existing employee fields
     employee_code: str = Field(min_length=2, max_length=30)
+    full_name: str | None = Field(
+        default=None,
+        min_length=2,
+        max_length=100
+    )
     user_id: str | None = None
     department_id: str | None = None
     designation_id: str | None = None
@@ -45,6 +50,14 @@ class EmployeeCreate(BaseModel):
     joining_date: date | None = None
     employment_type: EmploymentType | None = None
     reporting_manager_id: str | None = None
+
+    @field_validator("full_name", mode="before")
+    @classmethod
+    def clean_full_name(cls, value):
+        if isinstance(value, str):
+            return value.strip() or None
+
+        return value
 
     @field_validator("employee_code")
     @classmethod
@@ -100,6 +113,12 @@ class EmployeeUpdate(BaseModel):
         max_length=30
     )
 
+    full_name: str | None = Field(
+        default=None,
+        min_length=2,
+        max_length=100
+    )
+
     user_id: str | None = None
     department_id: str | None = None
     designation_id: str | None = None
@@ -117,6 +136,14 @@ class EmployeeUpdate(BaseModel):
     joining_date: date | None = None
     employment_type: EmploymentType | None = None
     reporting_manager_id: str | None = None
+
+    @field_validator("full_name", mode="before")
+    @classmethod
+    def clean_full_name(cls, value):
+        if isinstance(value, str):
+            return value.strip() or None
+
+        return value
 
     @field_validator("employee_code")
     @classmethod
@@ -176,6 +203,7 @@ class EmployeeResponse(BaseModel):
     employee_code: str
 
     # Existing employee fields
+    full_name: str | None = None
     user_id: str | None = None
     department_id: str | None = None
     designation_id: str | None = None

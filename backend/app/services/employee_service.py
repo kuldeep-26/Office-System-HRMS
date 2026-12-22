@@ -155,15 +155,29 @@ class EmployeeService:
         except DuplicateKeyError:
             raise ValueError("Employee code already exists")
 
-    async def get_employee(self, organization_id, employee_id):
-        await self._validate_organization(organization_id)
+    async def get_employee(
+        self,
+        organization_id,
+        employee_id
+    ):
+        await self._validate_organization(
+            organization_id
+        )
 
         employee = await self.repository.get_by_id(
             organization_id,
             employee_id
         )
 
-        return self._serialize(employee)
+        if not employee:
+            return None
+
+        employees = await self._serialize_with_names(
+            organization_id,
+            [employee]
+        )
+
+        return employees[0]
 
     async def get_all_employees(
         self,
@@ -171,7 +185,9 @@ class EmployeeService:
         skip=0,
         limit=20
     ):
-        await self._validate_organization(organization_id)
+        await self._validate_organization(
+            organization_id
+        )
 
         employees = await self.repository.get_all(
             organization_id,
@@ -179,10 +195,10 @@ class EmployeeService:
             limit
         )
 
-        return [
-            self._serialize(employee)
-            for employee in employees
-        ]
+        return await self._serialize_with_names(
+            organization_id,
+            employees
+        )
 
     async def update_employee(
         self,
@@ -243,3 +259,51 @@ class EmployeeService:
         return await self.repository.count_by_organization(
             organization_id
         )
+
+    async def _serialize_with_names(
+        self,
+        organization_id,
+        employees
+    ):
+        employees = [
+            self._serialize(employee)
+            for employee in employees
+            if employee is not None
+        ]
+
+        user_ids = {
+            ObjectId(employee["user_id"])
+            for employee in employees
+            if not employee.get("full_name")
+            and employee.get("user_id")
+            and ObjectId.is_valid(employee["user_id"])
+        }
+
+        if not user_ids:
+            return employees
+
+        users = await self.db.users.find(
+            {
+                "_id": {"$in": list(user_ids)},
+                "organization_id": ObjectId(
+                    organization_id
+                )
+            },
+            {
+                "_id": 1,
+                "full_name": 1
+            }
+        ).to_list(length=len(user_ids))
+
+        name_lookup = {
+            str(user["_id"]): user.get("full_name")
+            for user in users
+        }
+
+        for employee in employees:
+            if not employee.get("full_name"):
+                employee["full_name"] = name_lookup.get(
+                    employee.get("user_id")
+                )
+
+        return employees

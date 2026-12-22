@@ -1,430 +1,867 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+
+import {
+  Users,
+  UserCheck,
+  UserX,
+  ShieldCheck,
+  UserPlus,
+  RefreshCw,
+  Eye,
+  Pencil,
+  KeyRound,
+  Power,
+  ListFilter,
+} from "lucide-react";
+
 import DataTable from "../../components/common/DataTable";
 import SearchBar from "../../components/common/SearchBar";
 import Pagination from "../../components/common/Pagination";
 import StatusBadge from "../../components/common/StatusBadge";
 import ErrorMessage from "../../components/common/ErrorMessage";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
+
 import EmployeeForm from "./EmployeeForm";
 import EmployeeDetails from "./EmployeeDetails";
+import EmployeeAccountForm from "./EmployeeAccountForm";
+
 import {
   createEmployee,
-  getEmployees,
+  createEmployeeAccount,
   updateEmployee,
   updateEmployeeStatus,
 } from "../../services/employeeService";
-import { getDepartments } from "../../services/departmentService";
-import { getDesignations } from "../../services/designationService";
-import { getBranches } from "../../services/branchService";
+
+import {
+  loadEmployeeDirectory,
+} from "../../services/employeeDirectoryService";
+
 import {
   formatDate,
   getRecordId,
-  normalizeList,
-  paginateItems,
   toLookupMap,
 } from "../../utils/formatters";
 
-const PAGE_SIZE = 10;
+import "./employees.css";
 
-function Employees({ onNotify, onEmployeeChanged }) {
-  const [employees, setEmployees] = useState([]);
-  const [departments, setDepartments] = useState([]);
-  const [designations, setDesignations] = useState([]);
-  const [branches, setBranches] = useState([]);
+const EMPTY_DIRECTORY = {
+  employees: [],
+  departments: [],
+  designations: [],
+  branches: [],
+};
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [typeFilter, setTypeFilter] = useState("all");
-  const [departmentFilter, setDepartmentFilter] = useState("all");
-  const [page, setPage] = useState(1);
+const INITIAL_FILTERS = {
+  search: "",
+  status: "all",
+  department: "all",
+  branch: "all",
+  type: "all",
+  sort: "code",
+};
 
-  const [formOpen, setFormOpen] = useState(false);
-  const [editingEmployee, setEditingEmployee] = useState(null);
-  const [formError, setFormError] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
+function displayName(employee) {
+  return (
+    employee.full_name?.trim() ||
+    employee.employee_code ||
+    "Unnamed employee"
+  );
+}
 
-  const [viewingEmployee, setViewingEmployee] = useState(null);
-  const [statusTarget, setStatusTarget] = useState(null);
-  const [statusUpdating, setStatusUpdating] = useState(false);
+function initials(employee) {
+  return displayName(employee)
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
+}
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const [empRes, deptRes, desigRes, branchRes] = await Promise.allSettled([
-        getEmployees({ skip: 0, limit: 100 }),
-        getDepartments({ skip: 0, limit: 100 }),
-        getDesignations({ skip: 0, limit: 100 }),
-        getBranches({ skip: 0, limit: 100 }),
-      ]);
+function Filter({
+  label,
+  value,
+  options,
+  onChange,
+}) {
+  return (
+    <label className="em-filter">
+      <span>{label}</span>
 
-      if (empRes.status === "rejected") {
-        throw empRes.reason;
+      <select
+        value={value}
+        onChange={(event) =>
+          onChange(event.target.value)
+        }
+      >
+        {options.map((option) => (
+          <option
+            key={option.value}
+            value={option.value}
+          >
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function IconButton({
+  icon: Icon,
+  label,
+  onClick,
+  danger = false,
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      className={
+        `em-icon-button ${danger ? "danger" : ""}`
       }
+      onClick={onClick}
+    >
+      <Icon size={16} />
+    </button>
+  );
+}
 
-      setEmployees(normalizeList(empRes.value));
-      setDepartments(
-        deptRes.status === "fulfilled" ? normalizeList(deptRes.value) : [],
-      );
-      setDesignations(
-        desigRes.status === "fulfilled" ? normalizeList(desigRes.value) : [],
-      );
-      setBranches(
-        branchRes.status === "fulfilled" ? normalizeList(branchRes.value) : [],
-      );
-    } catch (err) {
-      setError(err.message || "Unable to load employees.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+export default function Employees({
+  onNotify,
+  onEmployeeChanged,
+}) {
+  const [version, setVersion] = useState(0);
+  const [snapshot, setSnapshot] = useState(null);
+
+  const [filters, setFilters] =
+    useState(INITIAL_FILTERS);
+
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  const [dialog, setDialog] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
 
   useEffect(() => {
-    let cancelled = false;
-    Promise.resolve().then(() => {
-      if (!cancelled) loadData();
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [loadData]);
+    const controller = new AbortController();
 
-  const departmentMap = useMemo(
-    () => toLookupMap(departments, "department_name"),
-    [departments],
-  );
-  const designationMap = useMemo(
-    () => toLookupMap(designations, "designation_name"),
-    [designations],
-  );
-  const branchMap = useMemo(
-    () => toLookupMap(branches, "branch_name"),
-    [branches],
-  );
-  const employeeMap = useMemo(
-    () => toLookupMap(employees, "employee_code"),
-    [employees],
-  );
+    loadEmployeeDirectory(controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setSnapshot({
+            version,
+            data,
+            error: "",
+          });
+        }
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setSnapshot({
+            version,
+            data: EMPTY_DIRECTORY,
+            error:
+              error.message ||
+              "Unable to load employees.",
+          });
+        }
+      });
 
-  const filteredEmployees = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return employees.filter((emp) => {
-      if (statusFilter !== "all" && emp.status !== statusFilter) return false;
-      if (typeFilter !== "all" && emp.employment_type !== typeFilter)
-        return false;
-      if (
-        departmentFilter !== "all" &&
-        emp.department_id !== departmentFilter
-      ) {
-        return false;
-      }
-      if (!q) return true;
-      const deptName = departmentMap.get(emp.department_id) || "";
-      const desigName = designationMap.get(emp.designation_id) || "";
-      const branchName = branchMap.get(emp.branch_id) || "";
-      return [
-        emp.employee_code,
-        emp.phone_number,
-        emp.employment_type,
-        deptName,
-        desigName,
-        branchName,
-        getRecordId(emp),
-      ]
-        .filter(Boolean)
-        .some((val) => String(val).toLowerCase().includes(q));
-    });
-  }, [
+    return () => controller.abort();
+  }, [version]);
+
+  const loading =
+    !snapshot || snapshot.version !== version;
+
+  const directory = loading
+    ? EMPTY_DIRECTORY
+    : snapshot.data;
+
+  const error = loading ? "" : snapshot.error;
+
+  const {
     employees,
-    search,
-    statusFilter,
-    typeFilter,
-    departmentFilter,
-    departmentMap,
-    designationMap,
-    branchMap,
-  ]);
+    departments,
+    designations,
+    branches,
+  } = directory;
 
-  const paginatedEmployees = useMemo(
-    () => paginateItems(filteredEmployees, page, PAGE_SIZE),
-    [filteredEmployees, page],
+  const departmentMap = toLookupMap(
+    departments,
+    "department_name",
   );
 
-  async function handleSaveEmployee(payload) {
+  const designationMap = toLookupMap(
+    designations,
+    "designation_name",
+  );
+
+  const branchMap = toLookupMap(
+    branches,
+    "branch_name",
+  );
+
+  const employeeMap = new Map(
+    employees.map((employee) => [
+      getRecordId(employee),
+      displayName(employee),
+    ]),
+  );
+
+  function refresh() {
+    setVersion((previous) => previous + 1);
+  }
+
+  function changeFilter(key, value) {
+    setFilters((previous) => ({
+      ...previous,
+      [key]: value,
+    }));
+
+    setPage(1);
+  }
+
+  function clearFilters() {
+    setFilters(INITIAL_FILTERS);
+    setPage(1);
+  }
+
+  function openDialog(kind, employee = null) {
     setFormError("");
-    setIsSubmitting(true);
-    try {
-      if (editingEmployee) {
-        await updateEmployee(getRecordId(editingEmployee), payload);
-        onNotify?.("Employee updated successfully.", "success");
-      } else {
-        await createEmployee(payload);
-        onNotify?.("Employee created successfully.", "success");
-      }
-      setFormOpen(false);
-      setEditingEmployee(null);
-      await loadData();
-      onEmployeeChanged?.();
-    } catch (err) {
-      setFormError(err.message || "Unable to save employee.");
-    } finally {
-      setIsSubmitting(false);
+    setDialog({ kind, employee });
+  }
+
+  function closeDialog() {
+    if (!saving) {
+      setDialog(null);
+      setFormError("");
     }
   }
 
-  async function handleConfirmStatusToggle() {
-    if (!statusTarget) return;
-    setStatusUpdating(true);
-    const nextStatus = statusTarget.status === "active" ? "inactive" : "active";
+  const query = filters.search.trim().toLowerCase();
+
+  const filtered = employees
+    .filter((employee) => {
+      if (
+        filters.status !== "all" &&
+        employee.status !== filters.status
+      ) {
+        return false;
+      }
+
+      if (
+        filters.department !== "all" &&
+        employee.department_id !== filters.department
+      ) {
+        return false;
+      }
+
+      if (
+        filters.branch !== "all" &&
+        employee.branch_id !== filters.branch
+      ) {
+        return false;
+      }
+
+      if (
+        filters.type !== "all" &&
+        employee.employment_type !== filters.type
+      ) {
+        return false;
+      }
+
+      if (!query) return true;
+
+      return [
+        employee.full_name,
+        employee.employee_code,
+        employee.phone_number,
+        departmentMap.get(employee.department_id),
+        designationMap.get(employee.designation_id),
+        branchMap.get(employee.branch_id),
+      ]
+        .filter(Boolean)
+        .some((value) =>
+          String(value).toLowerCase().includes(query),
+        );
+    })
+    .sort((a, b) => {
+      if (filters.sort === "name") {
+        return displayName(a).localeCompare(
+          displayName(b),
+        );
+      }
+
+      if (filters.sort === "joining") {
+        return String(b.joining_date || "")
+          .localeCompare(String(a.joining_date || ""));
+      }
+
+      return String(a.employee_code || "")
+        .localeCompare(
+          String(b.employee_code || ""),
+          undefined,
+          { numeric: true },
+        );
+    });
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filtered.length / pageSize),
+  );
+
+  const currentPage = Math.min(page, totalPages);
+
+  const visibleEmployees = filtered.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  );
+
+  const stats = [
+    {
+      label: "Total employees",
+      value: employees.length,
+      icon: Users,
+      color: "indigo",
+    },
+    {
+      label: "Active employees",
+      value: employees.filter(
+        (item) => item.status === "active",
+      ).length,
+      icon: UserCheck,
+      color: "green",
+    },
+    {
+      label: "Inactive employees",
+      value: employees.filter(
+        (item) => item.status === "inactive",
+      ).length,
+      icon: UserX,
+      color: "amber",
+    },
+    {
+      label: "Linked accounts",
+      value: employees.filter(
+        (item) => item.user_id,
+      ).length,
+      icon: ShieldCheck,
+      color: "purple",
+    },
+  ];
+
+  async function handleSaveEmployee(payload) {
+    setSaving(true);
+    setFormError("");
+
     try {
-      await updateEmployeeStatus(getRecordId(statusTarget), nextStatus);
+      if (dialog?.employee) {
+        await updateEmployee(
+          getRecordId(dialog.employee),
+          payload,
+        );
+      } else {
+        await createEmployee(payload);
+      }
+
       onNotify?.(
-        `Employee ${statusTarget.employee_code} marked ${nextStatus}.`,
+        dialog?.employee
+          ? "Employee updated successfully."
+          : "Employee created successfully.",
         "success",
       );
-      setStatusTarget(null);
-      await loadData();
+
+      setDialog(null);
+      setPage(1);
+      refresh();
       onEmployeeChanged?.();
-    } catch (err) {
-      onNotify?.(err.message || "Unable to update employee status.", "error");
+    } catch (error) {
+      setFormError(
+        error.message || "Unable to save employee.",
+      );
     } finally {
-      setStatusUpdating(false);
+      setSaving(false);
+    }
+  }
+
+  async function handleStatusChange() {
+    if (!dialog?.employee) return;
+
+    const employee = dialog.employee;
+
+    const nextStatus =
+      employee.status === "active"
+        ? "inactive"
+        : "active";
+
+    setSaving(true);
+
+    try {
+      await updateEmployeeStatus(
+        getRecordId(employee),
+        nextStatus,
+      );
+
+      onNotify?.(
+        `${employee.employee_code} marked ${nextStatus}.`,
+        "success",
+      );
+
+      setDialog(null);
+      refresh();
+      onEmployeeChanged?.();
+    } catch (error) {
+      onNotify?.(
+        error.message ||
+          "Unable to update employee status.",
+        "error",
+      );
+    } finally {
+      setSaving(false);
     }
   }
 
   const columns = [
-    { key: "employee_code", label: "Code" },
     {
-      key: "department_id",
+      key: "employee",
+      label: "Employee",
+      render: (employee) => (
+        <div className="em-identity">
+          <div className="em-avatar">
+            {initials(employee)}
+          </div>
+
+          <div>
+            <strong>{displayName(employee)}</strong>
+
+            <span>{employee.employee_code}</span>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "department",
       label: "Department",
-      render: (row) => departmentMap.get(row.department_id) || "—",
+      render: (employee) => (
+        <div className="em-cell-stack">
+          <strong>
+            {departmentMap.get(
+              employee.department_id,
+            ) || "Unassigned"}
+          </strong>
+
+          <span>
+            {designationMap.get(
+              employee.designation_id,
+            ) || "No designation"}
+          </span>
+        </div>
+      ),
     },
     {
-      key: "designation_id",
-      label: "Designation",
-      render: (row) => designationMap.get(row.designation_id) || "—",
-    },
-    {
-      key: "branch_id",
+      key: "branch",
       label: "Branch",
-      render: (row) => branchMap.get(row.branch_id) || "—",
+      render: (employee) =>
+        branchMap.get(employee.branch_id) || "—",
     },
     {
       key: "employment_type",
-      label: "Type",
-      render: (row) =>
-        row.employment_type ? row.employment_type.replaceAll("_", " ") : "—",
+      label: "Employment",
+      render: (employee) => (
+        <span className="em-employment-type">
+          {employee.employment_type
+            ?.replaceAll("_", " ") || "—"}
+        </span>
+      ),
     },
     {
       key: "joining_date",
-      label: "Joining Date",
-      render: (row) => formatDate(row.joining_date),
+      label: "Joined",
+      render: (employee) =>
+        formatDate(employee.joining_date),
     },
     {
       key: "status",
       label: "Status",
-      render: (row) => <StatusBadge status={row.status} />,
+      render: (employee) => (
+        <StatusBadge status={employee.status} />
+      ),
+    },
+    {
+      key: "account",
+      label: "Login",
+      render: (employee) => (
+        <span className={
+          `em-account ${employee.user_id ? "linked" : ""}`
+        }>
+          <ShieldCheck size={14} />
+
+          {employee.user_id
+            ? "Linked"
+            : "Not linked"}
+        </span>
+      ),
     },
     {
       key: "actions",
       label: "Actions",
-      render: (row) => (
-        <div className="table-actions">
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => setViewingEmployee(row)}
-          >
-            View
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => {
-              setEditingEmployee(row);
-              setFormError("");
-              setFormOpen(true);
-            }}
-          >
-            Edit
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => setStatusTarget(row)}
-          >
-            {row.status === "active" ? "Deactivate" : "Activate"}
-          </button>
+      render: (employee) => (
+        <div className="em-row-actions">
+          <IconButton
+            icon={Eye}
+            label="View employee"
+            onClick={() =>
+              openDialog("view", employee)
+            }
+          />
+
+          <IconButton
+            icon={Pencil}
+            label="Edit employee"
+            onClick={() =>
+              openDialog("form", employee)
+            }
+          />
+
+          {!employee.user_id &&
+            employee.status === "active" && (
+              <IconButton
+                icon={KeyRound}
+                label="Create employee login"
+                onClick={() =>
+                  openDialog("account", employee)
+                }
+              />
+            )}
+
+          <IconButton
+            icon={Power}
+            label={
+              employee.status === "active"
+                ? "Deactivate employee"
+                : "Activate employee"
+            }
+            danger={employee.status === "active"}
+            onClick={() =>
+              openDialog("status", employee)
+            }
+          />
         </div>
       ),
     },
   ];
 
   return (
-    <div className="page-section">
+    <div className="page-section em-directory">
       <div className="page-header">
         <div>
           <h1>Employees</h1>
+
           <p className="page-subtitle">
-            Manage employee profiles, assignments, and active status.
+            Manage employee profiles, assignments
+            and account access.
           </p>
         </div>
+
         <div className="page-actions">
           <button
             type="button"
             className="btn btn-secondary"
-            onClick={loadData}
+            onClick={refresh}
             disabled={loading}
           >
+            <RefreshCw
+              size={16}
+              className={loading ? "em-spin" : ""}
+            />
+
             Refresh
           </button>
+
           <button
             type="button"
             className="btn btn-primary"
-            onClick={() => {
-              setEditingEmployee(null);
-              setFormError("");
-              setFormOpen(true);
-            }}
+            disabled={loading || Boolean(error)}
+            onClick={() => openDialog("form")}
           >
-            + Add Employee
+            <UserPlus size={18} />
+            Add employee
           </button>
         </div>
       </div>
 
-      <ErrorMessage message={error} onRetry={loadData} />
+      <div className="em-stats">
+        {stats.map((stat) => {
+          const Icon = stat.icon;
 
-      <div className="panel-card">
-        <div className="toolbar" style={{ marginBottom: 16 }}>
-          <SearchBar
-            value={search}
-            onChange={(val) => {
-              setSearch(val);
-              setPage(1);
-            }}
-            placeholder="Search by code, department, phone..."
-          />
-          <div className="toolbar-filters">
-            <select
-              className="filter-select"
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
-                setPage(1);
-              }}
-              aria-label="Filter by status"
+          return (
+            <article
+              className="em-stat"
+              key={stat.label}
             >
-              <option value="all">All statuses</option>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-            </select>
+              <div
+                className={`em-stat-icon ${stat.color}`}
+              >
+                <Icon size={21} />
+              </div>
 
-            <select
-              className="filter-select"
-              value={typeFilter}
-              onChange={(e) => {
-                setTypeFilter(e.target.value);
-                setPage(1);
-              }}
-              aria-label="Filter by employment type"
-            >
-              <option value="all">All types</option>
-              <option value="full_time">Full time</option>
-              <option value="part_time">Part time</option>
-              <option value="contract">Contract</option>
-              <option value="intern">Intern</option>
-            </select>
+              <span>{stat.label}</span>
 
-            <select
-              className="filter-select"
-              value={departmentFilter}
-              onChange={(e) => {
-                setDepartmentFilter(e.target.value);
-                setPage(1);
-              }}
-              aria-label="Filter by department"
-            >
-              <option value="all">All departments</option>
-              {departments.map((dept) => {
-                const id = getRecordId(dept);
-                return (
-                  <option key={id} value={id}>
-                    {dept.department_name}
-                  </option>
-                );
-              })}
-            </select>
-          </div>
-        </div>
-
-        <DataTable
-          columns={columns}
-          rows={paginatedEmployees}
-          loading={loading}
-          emptyTitle="No employees found"
-          emptyDescription="Add an employee or adjust your search and filters."
-        />
-
-        <Pagination
-          page={page}
-          pageSize={PAGE_SIZE}
-          total={filteredEmployees.length}
-          onPageChange={setPage}
-        />
+              <strong>
+                {loading || error ? "—" : stat.value}
+              </strong>
+            </article>
+          );
+        })}
       </div>
 
-      {formOpen && (
+      <ErrorMessage
+        message={error}
+        onRetry={refresh}
+      />
+
+      {!error && (
+        <div className="em-panel">
+          <div className="em-panel-heading">
+            <div>
+              <h2>Employee directory</h2>
+
+              <p>
+                {loading
+                  ? "Loading employees..."
+                  : `${filtered.length} employees found`}
+              </p>
+            </div>
+
+            <SearchBar
+              value={filters.search}
+              onChange={(value) =>
+                changeFilter("search", value)
+              }
+              placeholder="Search employees..."
+            />
+          </div>
+
+          <div className="em-filters">
+            <Filter
+              label="Status"
+              value={filters.status}
+              onChange={(value) =>
+                changeFilter("status", value)
+              }
+              options={[
+                { value: "all", label: "All statuses" },
+                { value: "active", label: "Active" },
+                { value: "inactive", label: "Inactive" },
+              ]}
+            />
+
+            <Filter
+              label="Department"
+              value={filters.department}
+              onChange={(value) =>
+                changeFilter("department", value)
+              }
+              options={[
+                {
+                  value: "all",
+                  label: "All departments",
+                },
+                ...departments.map((item) => ({
+                  value: getRecordId(item),
+                  label: item.department_name,
+                })),
+              ]}
+            />
+
+            <Filter
+              label="Branch"
+              value={filters.branch}
+              onChange={(value) =>
+                changeFilter("branch", value)
+              }
+              options={[
+                {
+                  value: "all",
+                  label: "All branches",
+                },
+                ...branches.map((item) => ({
+                  value: getRecordId(item),
+                  label: item.branch_name,
+                })),
+              ]}
+            />
+
+            <Filter
+              label="Employment type"
+              value={filters.type}
+              onChange={(value) =>
+                changeFilter("type", value)
+              }
+              options={[
+                { value: "all", label: "All types" },
+                { value: "full_time", label: "Full time" },
+                { value: "part_time", label: "Part time" },
+                { value: "contract", label: "Contract" },
+                { value: "intern", label: "Intern" },
+              ]}
+            />
+
+            <Filter
+              label="Sort by"
+              value={filters.sort}
+              onChange={(value) =>
+                changeFilter("sort", value)
+              }
+              options={[
+                {
+                  value: "code",
+                  label: "Employee code",
+                },
+                {
+                  value: "name",
+                  label: "Employee name",
+                },
+                {
+                  value: "joining",
+                  label: "Recently joined",
+                },
+              ]}
+            />
+
+            <button
+              className="em-clear-filters"
+              type="button"
+              onClick={clearFilters}
+            >
+              <ListFilter size={15} />
+              Clear filters
+            </button>
+          </div>
+
+          <DataTable
+            columns={columns}
+            rows={visibleEmployees}
+            loading={loading}
+            emptyTitle="No employees found"
+            emptyDescription={
+              "Try different filters or add an employee."
+            }
+          />
+
+          {!loading && (
+            <div className="em-pagination">
+              <label>
+                Rows per page
+
+                <select
+                  value={pageSize}
+                  onChange={(event) => {
+                    setPageSize(
+                      Number(event.target.value),
+                    );
+                    setPage(1);
+                  }}
+                >
+                  <option value={10}>10</option>
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                </select>
+              </label>
+
+              <Pagination
+                page={currentPage}
+                pageSize={pageSize}
+                total={filtered.length}
+                onPageChange={setPage}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {dialog?.kind === "form" && (
         <EmployeeForm
-          key={editingEmployee ? getRecordId(editingEmployee) : "new"}
-          isOpen={formOpen}
-          employee={editingEmployee}
+          key={
+            getRecordId(dialog.employee) || "new"
+          }
+          isOpen
+          employee={dialog.employee}
+          employees={employees}
           departments={departments}
           designations={designations}
           branches={branches}
-          employees={employees}
-          isSubmitting={isSubmitting}
+          isSubmitting={saving}
           serverError={formError}
-          onClose={() => {
-            setFormOpen(false);
-            setEditingEmployee(null);
-          }}
+          onClose={closeDialog}
           onSubmit={handleSaveEmployee}
         />
       )}
 
-      <EmployeeDetails
-        isOpen={Boolean(viewingEmployee)}
-        employee={viewingEmployee}
-        departmentMap={departmentMap}
-        designationMap={designationMap}
-        branchMap={branchMap}
-        employeeMap={employeeMap}
-        onClose={() => setViewingEmployee(null)}
-        onEdit={(emp) => {
-          setEditingEmployee(emp);
-          setFormError("");
-          setFormOpen(true);
-        }}
-      />
+      {dialog?.kind === "view" && (
+        <EmployeeDetails
+          isOpen
+          employee={dialog.employee}
+          departmentMap={departmentMap}
+          designationMap={designationMap}
+          branchMap={branchMap}
+          employeeMap={employeeMap}
+          onClose={closeDialog}
+          onEdit={(employee) =>
+            openDialog("form", employee)
+          }
+        />
+      )}
 
-      <ConfirmDialog
-        isOpen={Boolean(statusTarget)}
-        title="Update Employee Status"
-        message={`Are you sure you want to mark employee ${statusTarget?.employee_code || ""} as ${statusTarget?.status === "active" ? "inactive" : "active"}?`}
-        confirmLabel={
-          statusTarget?.status === "active" ? "Deactivate" : "Activate"
-        }
-        confirmVariant={
-          statusTarget?.status === "active" ? "danger" : "success"
-        }
-        isLoading={statusUpdating}
-        onConfirm={handleConfirmStatusToggle}
-        onCancel={() => setStatusTarget(null)}
-      />
+      {dialog?.kind === "account" && (
+        <EmployeeAccountForm
+          employee={dialog.employee}
+          onClose={closeDialog}
+          onSubmit={async (payload) => {
+            await createEmployeeAccount(
+              getRecordId(dialog.employee),
+              payload,
+            );
+
+            setDialog(null);
+            refresh();
+
+            onNotify?.(
+              "Employee login created successfully.",
+              "success",
+            );
+          }}
+        />
+      )}
+
+      {dialog?.kind === "status" && (
+        <ConfirmDialog
+          isOpen
+          title="Update employee status"
+          message={
+            `Mark ${displayName(dialog.employee)} as ${
+              dialog.employee.status === "active"
+                ? "inactive"
+                : "active"
+            }?`
+          }
+          confirmLabel={
+            dialog.employee.status === "active"
+              ? "Deactivate"
+              : "Activate"
+          }
+          confirmVariant={
+            dialog.employee.status === "active"
+              ? "danger"
+              : "success"
+          }
+          isLoading={saving}
+          onConfirm={handleStatusChange}
+          onCancel={closeDialog}
+        />
+      )}
     </div>
   );
 }
-
-export default Employees;

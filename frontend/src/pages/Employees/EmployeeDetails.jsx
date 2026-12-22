@@ -17,7 +17,7 @@ function EmployeeDetails({
   return (
     <Modal
       isOpen={isOpen}
-      title={`Employee Details — ${employee.employee_code}`}
+      title="Employee profile"
       size="lg"
       onClose={onClose}
       footer={
@@ -38,6 +38,35 @@ function EmployeeDetails({
         </>
       }
     >
+      <div className="em-profile-header">
+        <div className="em-profile-avatar">
+          {(employee.full_name || employee.employee_code)
+            .trim()
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((part) => part[0])
+            .join("")
+            .toUpperCase()}
+        </div>
+
+        <div className="em-profile-information">
+          <h2>
+            {employee.full_name || employee.employee_code}
+          </h2>
+
+          <p>
+            {employee.employee_code}
+
+            {" · "}
+
+            {designationMap.get(employee.designation_id)
+              || "No designation"}
+          </p>
+
+          <StatusBadge status={employee.status} />
+        </div>
+      </div>
+
       <div className="detail-grid">
         <div className="detail-item">
           <span className="detail-label">Employee Code</span>
@@ -106,8 +135,15 @@ function EmployeeDetails({
           </span>
         </div>
         <div className="detail-item">
-          <span className="detail-label">Linked User ID</span>
-          <span className="detail-value">{employee.user_id || "—"}</span>
+          <span className="detail-label">
+            Employee login
+          </span>
+
+          <span className="detail-value">
+            {employee.user_id
+              ? "Account linked"
+              : "Not created"}
+          </span>
         </div>
         <div className="detail-item">
           <span className="detail-label">Emergency Contact</span>

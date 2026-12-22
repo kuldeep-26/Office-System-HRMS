@@ -1,8 +1,10 @@
-import { useCallback, useState } from "react";
+import { useCallback, useState, useEffect } from "react";
 import "./App.css";
 import "./components/common/common.css";
+import "./App.css";
+import "./theme.css";
+import "./refinements.css";
 import Sidebar from "./components/layout/Sidebar";
-import DashboardHeader from "./components/layout/DashboardHeader";
 import Toast from "./components/common/Toast";
 import Overview from "./pages/Overview/Overview";
 import Employees from "./pages/Employees/Employees";
@@ -18,6 +20,9 @@ import Tasks from "./pages/Tasks/Tasks";
 import Notifications from "./pages/Notifications/Notifications";
 import { useAuth } from "./hooks/useAuth";
 import { useDashboard } from "./hooks/useDashboard";
+import DashboardHeader, {
+  ThemeToggle,
+} from "./components/layout/DashboardHeader";
 
 function App() {
   const [organizationId, setOrganizationId] = useState("");
@@ -25,6 +30,31 @@ function App() {
   const [password, setPassword] = useState("");
   const [activeSection, setActiveSection] = useState("Overview");
   const [toasts, setToasts] = useState([]);
+  const [theme, setTheme] = useState(() => {
+    const saved = localStorage.getItem("hrms-theme");
+
+    if (saved === "light" || saved === "dark") {
+      return saved;
+    }
+
+    return window.matchMedia(
+      "(prefers-color-scheme: dark)"
+    ).matches
+      ? "dark"
+      : "light";
+  });
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+
+    localStorage.setItem("hrms-theme", theme);
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((current) =>
+      current === "light" ? "dark" : "light"
+    );
+  };
 
   const {
     isAuthenticated,
@@ -153,6 +183,8 @@ function App() {
             activeSection={activeSection}
             userEmail={user?.email}
             onLogout={handleLogout}
+            theme={theme}
+            onToggleTheme={toggleTheme}
           />
 
           <div className="dashboard-content">{renderSection()}</div>
@@ -166,9 +198,16 @@ function App() {
   return (
     <main className="login-page">
       <section className="login-panel">
-        <div className="brand">
-          <div className="brand-mark">H</div>
-          <span>Office HRMS</span>
+        <div className="login-toolbar">
+          <div className="brand">
+            <div className="brand-mark">H</div>
+            <span>Office HRMS</span>
+          </div>
+
+          <ThemeToggle
+            theme={theme}
+            onToggle={toggleTheme}
+          />
         </div>
 
         <div className="login-content">

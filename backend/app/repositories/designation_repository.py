@@ -51,7 +51,10 @@ class DesignationRepository:
             "organization_id": ObjectId(organization_id)
         })
 
-        cursor = cursor.sort("created_at", -1)
+        cursor = cursor.sort([
+            ("created_at", -1),
+            ("_id", -1)
+        ])
 
         return await cursor.skip(skip).limit(limit).to_list(
             length=limit

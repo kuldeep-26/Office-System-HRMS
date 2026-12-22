@@ -1,6 +1,6 @@
 import React from "react";
 import { Alert, View } from "react-native";
-import { Redirect, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Text, TextInput } from "react-native-paper";
 import * as DocumentPicker from "expo-document-picker";
