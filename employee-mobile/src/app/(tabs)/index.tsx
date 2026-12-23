@@ -9,7 +9,7 @@ import {
 
 import { router } from "expo-router";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Button, Text } from "react-native-paper";
+import { Button, Text, useTheme } from "react-native-paper";
 import { useQuery } from "@tanstack/react-query";
 
 import { useAuth } from "../../context/AuthContext";
@@ -57,6 +57,8 @@ const modules: {
 ];
 
 export default function Home() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const { user } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
 
@@ -81,7 +83,7 @@ export default function Home() {
     queryFn: hrms.leaveRequests,
   });
 
-  const year = new Date().getFullYear();
+  const year = Number(kolkataDate().slice(0, 4));
 
   const balances = useQuery({
     queryKey: ["leave-balances", year],
@@ -153,16 +155,17 @@ export default function Home() {
       }
     >
       <View style={styles.header}>
-        <View>
+        <View style={{ flex: 1 }}>
           <Text style={styles.date}>
             {new Date().toLocaleDateString("en-IN", {
+              timeZone: "Asia/Kolkata",
               weekday: "long",
               day: "numeric",
               month: "long",
             })}
           </Text>
 
-          <Text style={styles.greeting}>Welcome back</Text>
+          <Text style={styles.greeting}>{employee?.full_name ? `Hi, ${employee.full_name.split(" ")[0]}` : "Welcome back"}</Text>
 
           <Text style={styles.muted}>
             {employee?.employee_code || user?.email}
@@ -177,7 +180,7 @@ export default function Home() {
         >
           <MaterialCommunityIcons
             name="account-outline"
-            color="#4F46E5"
+            color={colors.primary}
             size={26}
           />
         </Pressable>
@@ -272,14 +275,14 @@ export default function Home() {
         <MaterialCommunityIcons
           name="calendar-check-outline"
           size={26}
-          color="#4F46E5"
+          color={colors.primary}
         />
 
         <View style={{ flex: 1 }}>
           <Text style={styles.muted}>Available leave</Text>
 
           <Text style={styles.statNumber}>
-            {balances.isLoading || balances.isError
+            {balances.isLoading || balances.isError || !rowsOf(balances.data).length
               ? "—"
               : `${availableLeave} days`}
           </Text>
@@ -288,7 +291,7 @@ export default function Home() {
         <MaterialCommunityIcons
           name="chevron-right"
           size={24}
-          color="#94A3B8"
+          color={colors.onSurfaceVariant}
         />
       </Pressable>
 
@@ -312,7 +315,7 @@ export default function Home() {
           >
             <MaterialCommunityIcons
               name={module.icon}
-              color="#4F46E5"
+              color={colors.primary}
               size={26}
             />
 
@@ -363,15 +366,18 @@ export default function Home() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: import("react-native-paper").MD3Theme["colors"]) => StyleSheet.create({
   container: {
-    backgroundColor: "#F5F7FB",
+    backgroundColor: colors.background,
   },
 
   content: {
     padding: 18,
     gap: 16,
     paddingBottom: 30,
+    width: "100%",
+    maxWidth: 760,
+    alignSelf: "center",
   },
 
   header: {
@@ -382,19 +388,19 @@ const styles = StyleSheet.create({
   },
 
   date: {
-    color: "#64748B",
+    color: colors.onSurfaceVariant,
     fontSize: 12,
   },
 
   greeting: {
     fontSize: 26,
     fontWeight: "800",
-    color: "#101828",
+    color: colors.onSurface,
     marginVertical: 5,
   },
 
   muted: {
-    color: "#64748B",
+    color: colors.onSurfaceVariant,
     fontSize: 13,
   },
 
@@ -402,7 +408,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: "#E0E7FF",
+    backgroundColor: colors.primaryContainer,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -441,7 +447,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 19,
     fontWeight: "700",
-    color: "#101828",
+    color: colors.onSurface,
   },
 
   stats: {
@@ -451,28 +457,28 @@ const styles = StyleSheet.create({
 
   stat: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.surface,
     padding: 18,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: colors.outlineVariant,
   },
 
   statNumber: {
     fontSize: 25,
     fontWeight: "800",
-    color: "#4F46E5",
+    color: colors.primary,
   },
 
   balanceCard: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.surface,
     padding: 18,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: colors.outlineVariant,
   },
 
   modules: {
@@ -487,22 +493,22 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     padding: 16,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: colors.outlineVariant,
     borderRadius: 16,
     gap: 10,
   },
 
   moduleTitle: {
-    color: "#172033",
+    color: colors.onSurface,
     fontSize: 12,
     fontWeight: "600",
     textAlign: "center",
   },
 
   notification: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.surface,
     padding: 18,
     borderRadius: 16,
     gap: 10,

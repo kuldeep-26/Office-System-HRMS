@@ -49,6 +49,47 @@ async def get_payroll_runs(
     )
 
 
+@router.get("/my-payslips")
+async def list_my_payslips(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100),
+    current_user=Depends(get_current_organization_user),
+    db=Depends(get_database),
+):
+    """List approved payroll periods containing only the linked employee."""
+    employee_id = current_user.get("employee_id")
+    if not employee_id or not ObjectId.is_valid(employee_id):
+        raise HTTPException(status_code=403, detail="Account is not linked to an employee")
+    organization_id = ObjectId(current_user["organization_id"])
+    employee = await db.employees.find_one({
+        "_id": ObjectId(employee_id),
+        "organization_id": organization_id,
+        "status": "active",
+    }, {"_id": 1})
+    if not employee:
+        raise HTTPException(status_code=403, detail="Active employee profile required")
+    criteria = {
+        "organization_id": organization_id,
+        "status": "approved",
+        "employee_results.employee_id": str(employee_id),
+    }
+    cursor = db.payroll_runs.find(criteria, {
+        "_id": 1, "period_start": 1, "period_end": 1,
+    }).sort([("period_end", -1), ("_id", -1)]).skip(skip).limit(limit)
+    runs = await cursor.to_list(length=limit)
+    return {
+        "items": [
+            {
+                "payroll_run_id": str(run["_id"]),
+                "period_start": run["period_start"],
+                "period_end": run["period_end"],
+            }
+            for run in runs
+        ],
+        "total": await db.payroll_runs.count_documents(criteria),
+    }
+
+
 @router.get("/{payroll_run_id}")
 async def get_payroll_run(
     payroll_run_id: str,

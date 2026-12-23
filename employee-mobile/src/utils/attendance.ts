@@ -1,33 +1,37 @@
 const TIME_ZONE = "Asia/Kolkata";
 
 export function kolkataDate(date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(date);
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
+  const part = (key: string) => parts.find(p => p.type === key)?.value || "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
 export function attendanceDaySummary(events: any[], date = kolkataDate()) {
-  const today = events
-    .filter((event) => kolkataDate(new Date(event.event_time)) === date)
-    .sort((a, b) => new Date(a.event_time).getTime() - new Date(b.event_time).getTime());
+  const sorted = events
+    .filter(event => Number.isFinite(Date.parse(event.event_time)))
+    .slice().sort((a, b) => Date.parse(a.event_time) - Date.parse(b.event_time));
+  const today = sorted.filter(event => kolkataDate(new Date(event.event_time)) === date);
+  const startOfDay = Date.parse(`${date}T00:00:00+05:30`);
+  const endOfDay = startOfDay + 86_400_000;
+  const now = Date.now();
   const open = new Map<string, number>();
-  let minutes = 0;
-  let latestCheckIn: string | undefined;
-  let latestCheckOut: string | undefined;
-  for (const event of today) {
-    const timestamp = new Date(event.event_time).getTime();
-    if (event.event_type === "check_in") {
-      open.set(event.session_id, timestamp);
-      latestCheckIn = event.event_time;
-    } else if (event.event_type === "check_out") {
-      const started = open.get(event.session_id);
-      if (started !== undefined) {
-        minutes += Math.max(0, Math.floor((timestamp - started) / 60_000));
-        open.delete(event.session_id);
-      }
-      latestCheckOut = event.event_time;
+  let elapsed = 0;
+  const overlap = (start: number, end: number) =>
+    Math.max(0, Math.min(end, endOfDay, now) - Math.max(start, startOfDay));
+  for (const event of sorted) {
+    const time = Date.parse(event.event_time);
+    if (event.event_type === "check_in") open.set(event.session_id, time);
+    else if (event.event_type === "check_out") {
+      const start = open.get(event.session_id);
+      if (start !== undefined) elapsed += overlap(start, time);
+      open.delete(event.session_id);
     }
   }
-  for (const started of open.values()) minutes += Math.max(0, Math.floor((Date.now() - started) / 60_000));
-  return { events: today, isCheckedIn: open.size > 0, checkIn: latestCheckIn, checkOut: latestCheckOut, minutes };
+  for (const started of open.values()) elapsed += overlap(started, now);
+  const last = (type: string) => today.filter(e => e.event_type === type).at(-1)?.event_time;
+  const isCheckedIn = open.size > 0;
+  const activeStart = isCheckedIn ? new Date(Math.max(...open.values())).toISOString() : undefined;
+  return { events: today, isCheckedIn, checkIn: activeStart || last("check_in"), checkOut: last("check_out"), minutes: Math.floor(elapsed / 60_000) };
 }
 
 export function formatMinutes(minutes: number): string {
@@ -35,5 +39,5 @@ export function formatMinutes(minutes: number): string {
 }
 
 export function formatClock(value?: string): string {
-  return value ? new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—";
+  return value ? new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE }) : "—";
 }

@@ -27,6 +27,7 @@ export const hrms = {
     if (description) body.append("description", description);
     return apiClient.post(`/documents/${employeeId}/upload`, body).then((r) => r.data);
   },
+  payslips: (skip = 0) => apiClient.get("/payroll/my-payslips", { params: { skip, limit: 20 } }).then((r) => r.data),
   payslip: (runId: string) => apiClient.get(`/payroll/${runId}/my-payslip`).then((r) => r.data),
 };
 

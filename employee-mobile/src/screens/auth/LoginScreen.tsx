@@ -6,13 +6,15 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import { Button, HelperText, Surface, Text, TextInput } from "react-native-paper";
+import { Button, HelperText, Surface, Text, TextInput, useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../../context/AuthContext";
 
 const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/;
 
 export default function LoginScreen() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const { login, isLoggingIn, loginError, clearLoginError } = useAuth();
   const [organizationId, setOrganizationId] = useState("");
   const [email, setEmail] = useState("");
@@ -161,10 +163,10 @@ export default function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: import("react-native-paper").MD3Theme["colors"]) => StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#f4f6fb",
+    backgroundColor: colors.background,
   },
   flex: {
     flex: 1,
@@ -173,6 +175,9 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: "center",
     padding: 20,
+    width: "100%",
+    maxWidth: 480,
+    alignSelf: "center",
   },
   brandRow: {
     flexDirection: "row",
@@ -184,41 +189,41 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 12,
-    backgroundColor: "#315bea",
+    backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },
   brandMarkText: {
-    color: "#ffffff",
+    color: colors.onPrimary,
     fontSize: 22,
     fontWeight: "800",
   },
   brandTitle: {
     fontWeight: "700",
-    color: "#172033",
+    color: colors.onSurface,
   },
   brandSub: {
-    color: "#315bea",
+    color: colors.primary,
     letterSpacing: 1.2,
     fontWeight: "700",
   },
   card: {
-    backgroundColor: "#ffffff",
+    backgroundColor: colors.surface,
     borderRadius: 18,
     padding: 22,
   },
   heading: {
     fontWeight: "700",
-    color: "#172033",
+    color: colors.onSurface,
     marginBottom: 6,
   },
   subtitle: {
-    color: "#687187",
+    color: colors.onSurfaceVariant,
     marginBottom: 18,
   },
   input: {
     marginBottom: 12,
-    backgroundColor: "#ffffff",
+    backgroundColor: colors.surface,
   },
   errorText: {
     fontSize: 13,
@@ -233,7 +238,7 @@ const styles = StyleSheet.create({
   },
   footer: {
     textAlign: "center",
-    color: "#8a92a5",
+    color: colors.onSurfaceVariant,
     marginTop: 24,
   },
 });

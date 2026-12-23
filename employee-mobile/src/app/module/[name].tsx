@@ -1,70 +1,90 @@
-import React from "react";
-import { Alert, View } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import React, { useState } from "react";
+import { Platform, View } from "react-native";
+import { Stack, useLocalSearchParams } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Text, TextInput } from "react-native-paper";
-import * as DocumentPicker from "expo-document-picker";
+import { Button, Chip, Text, TextInput, useTheme } from "react-native-paper";
 import { File, Paths } from "expo-file-system";
 import { useAuth } from "../../context/AuthContext";
 import { hrms, rowsOf } from "../../services/hrms";
-import { DataLine, Empty, ErrorState, Notice, Panel, Screen, Section, Status } from "../../components/ui";
+import { DataLine, Empty, ErrorState, Heading, Loading, Notice, Panel, Screen, Section, Status } from "../../components/ui";
+import { kolkataDate } from "../../utils/attendance";
+
+function currency(value: unknown, code: string) {
+  if (value == null || !Number.isFinite(Number(value))) return "—";
+  try { return new Intl.NumberFormat("en-IN", { style: "currency", currency: code || "INR" }).format(Number(value)); }
+  catch { return `${code} ${value}`; }
+}
+function Payslips() {
+  const [page, setPage] = useState(0);
+  const [selected, setSelected] = useState("");
+  const [manual, setManual] = useState("");
+  const { colors } = useTheme();
+  const list = useQuery({ queryKey: ["my-payslips", page], queryFn: () => hrms.payslips(page * 20) });
+  const detail = useQuery({ queryKey: ["payslip", selected], queryFn: () => hrms.payslip(selected), enabled: !!selected });
+  const p = detail.data;
+  return <Screen refreshing={list.isRefetching || detail.isRefetching} onRefresh={() => { void list.refetch(); if (selected) void detail.refetch(); }}>
+    <Heading title="My payslips" subtitle="Approved payroll statements" />
+    {list.isLoading ? <Loading /> : list.isError ? <ErrorState error={list.error} retry={() => void list.refetch()} /> : rowsOf(list.data).length ? <Section title="Payroll periods">{rowsOf(list.data).map(r => <Panel key={r.payroll_run_id}><Text variant="titleMedium" style={{ fontWeight: "700" }}>{r.period_start} – {r.period_end}</Text><Status value="approved" /><Button mode={selected === r.payroll_run_id ? "contained-tonal" : "outlined"} onPress={() => setSelected(r.payroll_run_id)}>View payslip</Button></Panel>)}<View style={{ flexDirection: "row", justifyContent: "space-between" }}><Button disabled={page === 0} onPress={() => setPage(v => v-1)}>Previous</Button><Button disabled={(page+1)*20 >= Number(list.data?.total || 0)} onPress={() => setPage(v => v+1)}>Next</Button></View></Section> : <Panel><Empty text="No approved payslips available." /></Panel>}
+    {list.isError ? <Panel><Notice>If HR supplied a payroll run ID, you can still retrieve your own approved statement.</Notice><TextInput mode="outlined" label="Payroll run ID" value={manual} onChangeText={setManual} autoCapitalize="none" /><Button disabled={!/^[0-9a-f]{24}$/i.test(manual.trim())} onPress={() => setSelected(manual.trim())}>View payslip</Button></Panel> : null}
+    {selected ? detail.isLoading ? <Loading /> : detail.isError ? <ErrorState error={detail.error} retry={() => void detail.refetch()} /> : p ? <Section title="Payslip details"><Panel><Notice>{p.period_start} – {p.period_end}</Notice><Text>Net pay</Text><Text variant="headlineLarge" style={{ fontWeight: "800", color: colors.primary }}>{currency(p.net_pay, p.currency)}</Text><DataLine label="Gross pay" value={currency(p.gross_pay, p.currency)} /><DataLine label="Unpaid leave days" value={p.unpaid_leave_days} /><DataLine label="Unpaid leave deduction" value={currency(p.unpaid_leave_deduction,p.currency)} /></Panel><Panel><Text variant="titleMedium">Earnings</Text>{(p.earnings || []).map((item: {name: string; amount: unknown}, i: number) => <DataLine key={i} label={item.name} value={currency(item.amount,p.currency)} />)}<Text variant="titleMedium">Deductions</Text>{(p.deductions || []).map((item: {name: string; amount: unknown}, i: number) => <DataLine key={i} label={item.name} value={currency(item.amount,p.currency)} />)}</Panel></Section> : null : null}
+  </Screen>;
+}
+
+function Calendar() {
+  const { colors } = useTheme();
+  const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  const year = month.getFullYear();
+  const query = useQuery({ queryKey: ["holidays", year], queryFn: () => hrms.holidays(year) });
+  const leaves = useQuery({ queryKey: ["leave-requests"], queryFn: hrms.leaveRequests });
+  const days = new Date(year, month.getMonth()+1, 0).getDate();
+  const prefix = `${year}-${String(month.getMonth()+1).padStart(2,"0")}-`;
+  const holidayRows = rowsOf(query.data);
+  const leaveRows = rowsOf(leaves.data).filter(r=>r.status === "approved");
+  return <Screen refreshing={query.isRefetching || leaves.isRefetching} onRefresh={() => { void query.refetch(); void leaves.refetch(); }}>
+    <Heading title="Company calendar" />
+    <Panel><View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}><Button onPress={() => setMonth(new Date(year, month.getMonth()-1,1))}>‹</Button><Text variant="titleMedium" style={{ fontWeight: "800" }}>{month.toLocaleDateString("en-IN",{month:"long",year:"numeric"})}</Text><Button onPress={() => setMonth(new Date(year,month.getMonth()+1,1))}>›</Button></View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap" }}>{["S","M","T","W","T","F","S"].map((d,i)=><Text key={i} style={{ width:"14.28%", textAlign:"center", paddingVertical:8, color:colors.onSurfaceVariant }}>{d}</Text>)}{Array.from({ length: month.getDay()+days },(_,i)=>{const day=i-month.getDay()+1; const date=prefix+String(day).padStart(2,"0"); const holiday=holidayRows.some(h=>h.holiday_date===date); const leave=leaveRows.some(r=>r.start_date<=date && r.end_date>=date); return <View key={i} style={{width:"14.28%",height:42,alignItems:"center",justifyContent:"center",borderRadius:8,backgroundColor:day>0 && holiday?colors.primaryContainer:day>0 && leave?colors.secondaryContainer:"transparent",borderWidth:day>0 && date===kolkataDate()?1:0,borderColor:colors.primary}}>{day>0?<Text style={{fontWeight:holiday||leave?"800":"400"}}>{day}</Text>:null}</View>;})}</View>
+      <Notice>Indigo: holiday · Secondary highlight: approved leave · Outline: today</Notice>
+    </Panel>
+    {leaves.isError ? <ErrorState error={leaves.error} retry={() => void leaves.refetch()} /> : null}
+    <Section title="Holidays this month">{query.isLoading ? <Loading /> : query.isError ? <ErrorState error={query.error} retry={() => void query.refetch()} /> : holidayRows.some(h=>h.holiday_date?.startsWith(prefix)) ? holidayRows.filter(h=>h.holiday_date?.startsWith(prefix)).map(h=><Panel key={h.id}><Text variant="titleMedium">{h.name}</Text><Notice>{h.holiday_date}</Notice>{h.description?<Notice>{h.description}</Notice>:null}</Panel>):<Panel><Empty text="No holidays listed for this month." /></Panel>}</Section>
+  </Screen>;
+}
+
+function Records({ module }: { module: "documents" | "notifications" | "projects" }) {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  const { colors } = useTheme();
+  const [unread, setUnread] = useState(false);
+  const query = useQuery({ queryKey: module === "documents" ? ["documents", user?.employee_id] : [module], queryFn: () => module === "documents" ? hrms.documents(user!.employee_id!) : module === "notifications" ? hrms.notifications() : hrms.projects(), enabled: !!user?.employee_id });
+  const read = useMutation({ mutationFn: hrms.markNotificationRead, onSuccess: () => qc.invalidateQueries({ queryKey: ["notifications"] }) });
+  const download = useMutation({ mutationFn: async (item: {id: string; original_filename: string; content_type: string}) => {
+    const response = await hrms.downloadDocument(item.id);
+    const name = String(item.original_filename || "document").split(/[\\/]/).pop() || "document";
+    if (Platform.OS === "web") {
+      const url = URL.createObjectURL(new Blob([response.data], { type: item.content_type || "application/octet-stream" }));
+      const a = document.createElement("a"); a.href=url; a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+    } else {
+      const file = new File(Paths.cache,`${Date.now()}-${name}`);
+      try { await file.write(new Uint8Array(response.data)); await file.preview({ title: name }); }
+      catch (error) { try { file.delete(); } catch { /* cleanup failed preview */ } throw error; }
+    }
+  } });
+  const rows = rowsOf(query.data);
+  const items = module === "notifications" && unread ? rows.filter(r=>!r.is_read) : rows;
+  return <Screen refreshing={query.isRefetching} onRefresh={() => void query.refetch()}>
+    <Heading title={module === "documents" ? "My documents" : module === "projects" ? "My projects" : "Notifications"} subtitle={module === "documents" ? "View files shared by HR." : undefined} />
+    {module === "notifications" ? <View style={{flexDirection:"row",gap:8}}><Chip selected={!unread} onPress={()=>setUnread(false)}>All</Chip><Chip selected={unread} onPress={()=>setUnread(true)}>Unread</Chip></View> : null}
+    {read.isError ? <Text style={{color:colors.error}}>{read.error.message}</Text> : null}{download.isError ? <Text style={{color:colors.error}}>{download.error.message}</Text> : null}
+    {query.isLoading ? <Loading /> : query.isError ? <ErrorState error={query.error} retry={()=>void query.refetch()} /> : items.length ? items.map(item=><Panel key={item.id}>
+      <Text variant="titleMedium" style={{fontWeight:"800"}}>{module==="documents"?item.original_filename:module==="projects"?item.name:item.title}</Text>
+      {module==="notifications"?<><Status value={item.is_read?"read":"unread"} /><Notice>{item.message}</Notice><Notice>{new Date(item.created_at).toLocaleString("en-IN")}</Notice>{!item.is_read?<Button disabled={read.isPending} onPress={()=>read.mutate(item.id)}>Mark as read</Button>:null}</>:module==="projects"?<><Status value={item.status}/><DataLine label="Start" value={item.start_date}/><DataLine label="Due" value={item.due_date}/>{item.description?<Notice>{item.description}</Notice>:null}</>:<><DataLine label="Category" value={item.category}/><DataLine label="Size" value={`${Math.round(item.file_size/1024)} KB`}/>{item.description?<Notice>{item.description}</Notice>:null}<Button icon="download" mode="outlined" disabled={download.isPending} onPress={()=>download.mutate(item)}>{Platform.OS==="web"?"Download":"Open document"}</Button></>}
+    </Panel>):<Panel><Empty text={`No ${module} to show.`} /></Panel>}
+  </Screen>;
+}
 
 export default function ModuleScreen() {
   const { name } = useLocalSearchParams<{ name: string }>();
-  const module = String(name || "");
-  const { user, isRestoring } = useAuth();
-  const qc = useQueryClient();
-  const [runId, setRunId] = React.useState("");
-  const [selectedRun, setSelectedRun] = React.useState("");
-  const [pickedFile, setPickedFile] = React.useState<DocumentPicker.DocumentPickerAsset | null>(null);
-  const [category, setCategory] = React.useState("employment");
-  const [holidayMonth, setHolidayMonth] = React.useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
-  const payroll = useQuery({ queryKey: ["payslip", selectedRun], queryFn: () => hrms.payslip(selectedRun), enabled: !!user?.id && !!selectedRun });
-  const queryFn: Record<string, (() => Promise<any>) | undefined> = {
-    holidays: () => hrms.holidays(holidayMonth.getFullYear()),
-    projects: hrms.projects,
-    documents: user?.employee_id ? () => hrms.documents(user.employee_id!) : undefined,
-    notifications: hrms.notifications,
-  };
-  const query = useQuery({ queryKey: [module, module === "holidays" ? holidayMonth.getFullYear() : "all"], queryFn: queryFn[module] || (() => Promise.resolve([])), enabled: !!user?.id && !!queryFn[module] });
-  const approvedLeaves = useQuery({ queryKey: ["leave-requests"], queryFn: hrms.leaveRequests, enabled: !!user?.id && module === "holidays" });
-  const read = useMutation({ mutationFn: hrms.markNotificationRead, onSuccess: () => qc.invalidateQueries({ queryKey: ["notifications"] }), onError: (e: Error) => Alert.alert("Could not update notification", e.message) });
-  const upload = useMutation({ mutationFn: () => {
-    if (!user?.employee_id || !pickedFile) throw new Error("Choose a document first.");
-    if (typeof pickedFile.size === "number" && pickedFile.size > 5 * 1024 * 1024) throw new Error("Select a file no larger than 5 MB.");
-    const extension = pickedFile.name.split(".").pop()?.toLowerCase();
-    const mime = pickedFile.mimeType || "";
-    const accepted: Record<string, string> = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" };
-    if (!extension || accepted[extension] !== mime) throw new Error("Backend accepts PDF, JPG, PNG, or DOCX files with a matching file type.");
-    return hrms.uploadDocument(user.employee_id, { uri: pickedFile.uri, name: pickedFile.name, type: mime }, category);
-  }, onSuccess: () => { setPickedFile(null); qc.invalidateQueries({ queryKey: ["documents"] }); Alert.alert("Upload complete", "Your document is saved to your employee record."); }, onError: (e: Error) => Alert.alert("Upload failed", e.message) });
-  const download = useMutation({ mutationFn: async (item: any) => {
-    const response = await hrms.downloadDocument(item.id);
-    const safeName = String(item.original_filename || "document").split(/[\\/]/).pop() || "document";
-    const file = new File(Paths.cache, `${Date.now()}-${safeName}`);
-    await file.write(new Uint8Array(response.data));
-    await file.preview({ title: safeName });
-  }, onError: (e: Error) => Alert.alert("Could not open document", e.message) });
-  const title = module ? `${module[0].toUpperCase()}${module.slice(1)}` : "More";
-  if (isRestoring) return <Screen><Panel><Text>Restoring your session…</Text></Panel></Screen>;
-  if (!user) return null;
-  if (module === "payroll") return <Screen><Section title="My payslip"><Panel><Notice>The backend exposes an employee scoped payslip by payroll run ID, but has no endpoint listing available payroll runs. Enter a run ID supplied by your HR team to retrieve your own approved payslip.</Notice><TextInput label="Payroll run ID" value={runId} onChangeText={setRunId} mode="outlined" autoCapitalize="none" /><Button mode="contained" disabled={runId.trim().length !== 24} onPress={() => setSelectedRun(runId.trim())}>Load my payslip</Button>{payroll.isLoading ? <Text style={{ marginTop: 12 }}>Loading payslip…</Text> : payroll.isError ? <ErrorState error={payroll.error} retry={() => void payroll.refetch()} /> : payroll.data ? <><DataLine label="Period" value={`${payroll.data.period_start} – ${payroll.data.period_end}`} /><DataLine label="Net salary" value={payroll.data.net_salary ?? payroll.data.net_pay} /><Text variant="bodyMedium" style={{ marginTop: 10 }}>Payslip details</Text><Text selectable>{JSON.stringify(payroll.data, null, 2)}</Text></> : null}</Panel></Section></Screen>;
-  if (module === "documents" && !user?.employee_id) return <Screen><Panel><Text>This login is not linked to an employee record.</Text></Panel></Screen>;
-  if (!queryFn[module]) return <Screen><Panel><Text>This section is not available.</Text></Panel></Screen>;
-  const data = rowsOf(query.data);
-  const holidayRows = data;
-  const leaveRows = rowsOf(approvedLeaves.data).filter((item) => item.status === "approved");
-  const monthDays = new Date(holidayMonth.getFullYear(), holidayMonth.getMonth() + 1, 0).getDate();
-  const monthOffset = new Date(holidayMonth.getFullYear(), holidayMonth.getMonth(), 1).getDay();
-  const calendarCells = [...Array(monthOffset).fill(null), ...Array.from({ length: monthDays }, (_, i) => i + 1)];
-  return <Screen>{module === "holidays" ? <Section title="Company calendar"><Panel><View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}><Button onPress={() => setHolidayMonth(new Date(holidayMonth.getFullYear(), holidayMonth.getMonth() - 1, 1))}>‹</Button><Text variant="titleMedium" style={{ fontWeight: "700" }}>{holidayMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</Text><Button onPress={() => setHolidayMonth(new Date(holidayMonth.getFullYear(), holidayMonth.getMonth() + 1, 1))}>›</Button></View><View style={{ flexDirection: "row", flexWrap: "wrap" }}>{["S", "M", "T", "W", "T", "F", "S"].map((d, i) => <Text key={`${d}${i}`} style={{ width: "14.28%", textAlign: "center", fontWeight: "700", color: "#687187", paddingVertical: 8 }}>{d}</Text>)}{calendarCells.map((day, i) => { if (!day) return <View key={`empty-${i}`} style={{ width: "14.28%", height: 42 }} />; const date = `${holidayMonth.getFullYear()}-${String(holidayMonth.getMonth() + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`; const holiday = holidayRows.find((item) => String(item.holiday_date).slice(0, 10) === date); const onLeave = leaveRows.some((item) => item.start_date <= date && item.end_date >= date); const weekend = new Date(holidayMonth.getFullYear(), holidayMonth.getMonth(), day).getDay() % 6 === 0; return <View key={date} style={{ width: "14.28%", height: 42, alignItems: "center", justifyContent: "center", backgroundColor: holiday ? "#e8edff" : onLeave ? "#e5f5ec" : "transparent", borderRadius: 10 }}><Text style={{ color: weekend ? "#8790a3" : "#172033", fontWeight: holiday || onLeave ? "700" : "400" }}>{day}</Text></View>; })}</View><View style={{ flexDirection: "row", gap: 12, marginTop: 8 }}><Text style={{ color: "#315bea" }}>■ Holiday</Text><Text style={{ color: "#16794b" }}>■ Approved leave</Text></View>{query.isError ? <ErrorState error={query.error} retry={() => void query.refetch()} /> : null}{approvedLeaves.isError ? <Notice>Approved leave dates could not be loaded: {approvedLeaves.error.message}</Notice> : null}</Panel></Section> : null}<Section title={module === "holidays" ? `Holidays in ${holidayMonth.getFullYear()}` : title}>{query.isError ? <ErrorState error={query.error} retry={() => void query.refetch()} /> : query.isLoading ? <Panel><Text>Loading {module}…</Text></Panel> : data.length ? data.map((item, i) => <Panel key={item.id || i}>
-      {module === "holidays" ? <><Text variant="titleMedium" style={{ fontWeight: "700" }}>{item.name || item.holiday_name || "Company holiday"}</Text><DataLine label="Date" value={item.date || item.holiday_date} /><DataLine label="Type" value={item.type || item.holiday_type} /></> : null}
-      {module === "projects" ? <><Text variant="titleMedium" style={{ fontWeight: "700" }}>{item.name}</Text><DataLine label="Status" value={<Status value={item.status} />} /><DataLine label="Start date" value={item.start_date} /><DataLine label="Due date" value={item.due_date} />{item.description ? <Text style={{ marginTop: 8 }}>{item.description}</Text> : null}</> : null}
-      {module === "documents" ? <><Text variant="titleMedium" style={{ fontWeight: "700" }}>{item.original_filename}</Text><DataLine label="Category" value={item.category} /><DataLine label="Description" value={item.description} /><DataLine label="Size" value={item.file_size ? `${Math.round(item.file_size / 1024)} KB` : undefined} /><Button mode="text" loading={download.isPending} onPress={() => download.mutate(item)}>Download / preview</Button></> : null}
-      {module === "notifications" ? <><Text variant="titleMedium" style={{ fontWeight: "700" }}>{item.title || item.subject || "Notification"}</Text><Text style={{ marginVertical: 6 }}>{item.message || item.body || ""}</Text><DataLine label="Status" value={<Status value={item.status || (item.is_read ? "read" : "unread")} />} /><DataLine label="Received" value={item.created_at} />{!item.is_read && item.id ? <Button disabled={read.isPending} onPress={() => read.mutate(item.id)}>Mark as read</Button> : null}</> : null}
-    </Panel>) : <Panel><Empty text={`No ${module} records available.`} /></Panel>}</Section>
-    {module === "holidays" && approvedLeaves.isLoading ? <Notice>Checking your approved leave dates…</Notice> : null}
-    {module === "documents" ? <Section title="Upload a document"><Panel><Notice>Allowed file types and limit are enforced by the backend: PDF, JPG, PNG, DOCX; maximum 5 MB. Uploads are saved to your own employee record.</Notice><View style={{ flexDirection: "row", flexWrap: "wrap" }}>{["identity", "education", "employment", "tax", "other"].map((value) => <Button key={value} mode={category === value ? "contained-tonal" : "text"} onPress={() => setCategory(value)}>{value}</Button>)}</View><Button mode="outlined" onPress={async () => { const result = await DocumentPicker.getDocumentAsync({ type: ["application/pdf", "image/jpeg", "image/png", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"], copyToCacheDirectory: true }); if (!result.canceled) setPickedFile(result.assets[0]); }}>Choose file</Button>{pickedFile ? <Text style={{ marginVertical: 8 }}>{pickedFile.name}</Text> : null}<Button mode="contained" disabled={!pickedFile || upload.isPending} loading={upload.isPending} onPress={() => upload.mutate()}>Upload document</Button></Panel></Section> : null}
-    {module === "notifications" ? <Panel><Notice>The backend supports listing and marking individual notifications as read. It has no mark-all or push-device registration endpoint.</Notice></Panel> : null}
-  </Screen>;
+  const titles: Record<string,string> = { payroll:"Payslips",holidays:"Calendar",documents:"Documents",projects:"Projects",notifications:"Notifications" };
+  return <><Stack.Screen options={{ title: titles[name] || "Services" }} />{name==="payroll"?<Payslips/>:name==="holidays"?<Calendar/>:name==="documents"||name==="projects"||name==="notifications"?<Records module={name}/>:<Screen><Empty text="Section not available." /></Screen>}</>;
 }
