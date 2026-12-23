@@ -57,7 +57,9 @@ def get_jwt_secret() -> str:
 def create_access_token(
     user_id: str,
     organization_id: str,
-    expires_delta: timedelta | None = None
+    expires_delta: timedelta | None = None,
+    *,
+    token_version: int = 0
 ) -> str:
     """
     Generate a signed JWT access token.
@@ -77,6 +79,7 @@ def create_access_token(
         "org_id": organization_id,
         "type": "access",
         "iat": now,
+        "ver": token_version,
         "exp": expire,
         "iss": settings.JWT_ISSUER,
         "aud": settings.JWT_AUDIENCE,
@@ -135,7 +138,9 @@ def decode_access_token(token: str) -> dict[str, Any]:
 
 def create_platform_access_token(
     admin_id: str,
-    expires_delta: timedelta | None = None
+    expires_delta: timedelta | None = None,
+    *,
+    token_version: int = 0
 ) -> str:
 
     now = datetime.now(timezone.utc)
@@ -152,6 +157,7 @@ def create_platform_access_token(
         "scope": "platform",
         "type": "platform_access",
         "iat": now,
+        "ver": token_version,
         "exp": expire,
         "iss": settings.JWT_ISSUER,
         "aud": settings.JWT_AUDIENCE,

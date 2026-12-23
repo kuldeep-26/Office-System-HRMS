@@ -95,6 +95,11 @@ async def get_current_organization_user(
             detail="User not found"
         )
 
+    # Password rotation invalidates access tokens issued under older versions.
+    if payload.get("ver", 0) != user.get("token_version", 0):
+        raise HTTPException(status_code=401, detail="Session expired. Please sign in again",
+                            headers={"WWW-Authenticate": "Bearer"})
+
     # 6. Check account status
     if user.get("status") != "active":
         raise HTTPException(
@@ -136,6 +141,7 @@ async def get_current_organization_user(
     # 10. Return authenticated user context
     return {
         "id": str(user["_id"]),
+        "token_version": user.get("token_version", 0),
         "organization_id": str(user["organization_id"]),
         "employee_id": (
             str(user["employee_id"])

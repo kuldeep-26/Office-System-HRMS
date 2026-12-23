@@ -50,7 +50,8 @@ class PlatformAdminAuthService:
 
         # 5. Generate platform access token
         access_token = create_platform_access_token(
-            admin_id=str(admin["_id"])
+            admin_id=str(admin["_id"]),
+            token_version=int(admin.get("token_version", 0)),
         )
 
         # 6. Update last login

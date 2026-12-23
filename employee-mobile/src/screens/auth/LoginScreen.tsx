@@ -8,6 +8,7 @@ import {
 } from "react-native";
 import { Button, HelperText, Surface, Text, TextInput, useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
+import PasswordPanel from "../../components/PasswordPanel";
 import { useAuth } from "../../context/AuthContext";
 
 const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/;
@@ -152,6 +153,7 @@ export default function LoginScreen() {
             >
               {isLoggingIn ? "Signing in..." : "Sign in"}
             </Button>
+            <PasswordPanel organizationId={organizationId} email={email} />
           </Surface>
 
           <Text variant="bodySmall" style={styles.footer}>

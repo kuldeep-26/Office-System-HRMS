@@ -37,6 +37,7 @@ from app.api.routes.notifications import router as notifications_router
 from app.api.routes.organization_settings import (
     router as organization_settings_router
 )
+from app.api.routes.passwords import router as password_router
 
 
 @asynccontextmanager
@@ -218,4 +219,9 @@ app.include_router(
 app.include_router(
     organization_settings_router,
     prefix="/api/v1"
+)
+
+app.include_router(
+    password_router,
+    prefix=settings.API_V1_PREFIX
 )

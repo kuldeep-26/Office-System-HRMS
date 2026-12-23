@@ -61,6 +61,11 @@ async def get_current_platform_admin(
             detail="Platform admin not found"
         )
 
+    # Password rotation invalidates access tokens issued under older versions.
+    if payload.get("ver", 0) != admin.get("token_version", 0):
+        raise HTTPException(status_code=401, detail="Session expired. Please sign in again",
+                            headers={"WWW-Authenticate": "Bearer"})
+
     # 6. Check account status
     if admin.get("status") != "active":
         raise HTTPException(
@@ -78,6 +83,7 @@ async def get_current_platform_admin(
     # 7. Return safe admin information
     return {
         "id": str(admin["_id"]),
+        "token_version": admin.get("token_version", 0),
         "full_name": admin["full_name"],
         "email": admin["email"],
         "role": admin["role"],

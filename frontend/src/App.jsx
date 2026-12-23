@@ -4,6 +4,7 @@ import "./components/common/common.css";
 import "./App.css";
 import "./theme.css";
 import "./refinements.css";
+import PasswordCenter from "./components/common/PasswordCenter";
 import Sidebar from "./components/layout/Sidebar";
 import Toast from "./components/common/Toast";
 import Overview from "./pages/Overview/Overview";
@@ -187,7 +188,14 @@ function App() {
             onToggleTheme={toggleTheme}
           />
 
-          <div className="dashboard-content">{renderSection()}</div>
+          <div className="dashboard-content">
+            <PasswordCenter
+              user={user}
+              onPasswordChanged={handleLogout}
+            />
+
+            {renderSection()}
+          </div>
         </section>
 
         <Toast toasts={toasts} onDismiss={dismissToast} />
@@ -259,6 +267,10 @@ function App() {
               {isLoggingIn ? "Signing in..." : "Sign in"}
             </button>
           </form>
+          <PasswordCenter
+            organizationId={organizationId}
+            email={email}
+          />
 
           <p className="login-note">
             Secure access for organization administrators

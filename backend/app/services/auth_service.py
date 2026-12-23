@@ -62,6 +62,14 @@ class AuthService:
                 "Your account is inactive"
             )
 
+        # Reject login for disabled or removed organizations too.
+        organization = await self.db.organizations.find_one({
+            "_id": ObjectId(str(user["organization_id"])),
+            "status": "active",
+        }, {"_id": 1})
+        if not organization:
+            raise InactiveAccountError("Organization is inactive")
+
         # 5. Extract identifiers
         user_id = str(user["_id"])
 
@@ -72,7 +80,8 @@ class AuthService:
         # 6. Generate access token
         access_token = create_access_token(
             user_id=user_id,
-            organization_id=actual_organization_id
+            organization_id=actual_organization_id,
+            token_version=int(user.get("token_version", 0)),
         )
 
         # 7. Update last login
