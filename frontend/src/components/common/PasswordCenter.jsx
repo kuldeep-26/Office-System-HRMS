@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiRequest } from "../../services/api";
+import { sendEmployeeResetEmail } from "../../services/employeeService";
+import EmployeeRecoveryPicker from "./EmployeeRecoveryPicker";
 import "./PasswordCenter.css";
 
 const ID = /^[0-9a-f]{24}$/i;
@@ -18,7 +20,7 @@ export default function PasswordCenter({ user, organizationId = "", email = "", 
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [employee, setEmployee] = useState("");
+  const [employee, setEmployee] = useState(null);
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -33,6 +35,7 @@ export default function PasswordCenter({ user, organizationId = "", email = "", 
   function open(value) {
     setMode(value); setError(""); setMessage(""); setFinished(false);
     setCurrent(""); setNext(""); setConfirm(""); setShow(false);
+    setEmployee(null);
     if (value === "forgot") { setOrg(organizationId); setAddress(email); }
     if (!value) setToken("");
   }
@@ -46,8 +49,8 @@ export default function PasswordCenter({ user, organizationId = "", email = "", 
     if (mode === "forgot" && scope === "organization" && !ID.test(org.trim())) {
       setError("Enter your 24-character organization ID."); return;
     }
-    if (mode === "employee" && !ID.test(employee.trim())) {
-      setError("Enter a valid employee record ID (24 characters)."); return;
+    if (mode === "employee" && (!canAssist || !ID.test(employee?.id || ""))) {
+      setError("Select an eligible employee from the results."); return;
     }
     setBusy(true);
     try {
@@ -59,11 +62,12 @@ export default function PasswordCenter({ user, organizationId = "", email = "", 
         path = "/password/reset"; body = { scope, token: token.trim(), new_password: next, confirm_password: confirm };
       } else if (mode === "change") {
         path = "/password/change"; body = { current_password: current, new_password: next, confirm_password: confirm };
-      } else {
-        path = "/password/employees/" + employee.trim() + "/send-reset";
       }
-      const result = await apiRequest(path, { method: "POST", body, skipAuth: ["forgot", "reset"].includes(mode) });
+      const result = mode === "employee"
+        ? await sendEmployeeResetEmail(employee.id)
+        : await apiRequest(path, { method: "POST", body, skipAuth: ["forgot", "reset"].includes(mode) });
       setMessage(result.message);
+      if (mode === "employee") setEmployee(null);
       setCurrent(""); setNext(""); setConfirm(""); setShow(false);
       if (["reset", "change"].includes(mode)) { setToken(""); setFinished(true); }
     } catch (err) { setError(err.message || "Unable to complete request."); }
@@ -92,7 +96,10 @@ export default function PasswordCenter({ user, organizationId = "", email = "", 
           <label>Registered email<input required type="email" value={address} onChange={e => setAddress(e.target.value)} autoComplete="email" /></label>
           <p>We will send a reset link and code to the registered email, if eligible.</p>
         </>}
-        {mode === "employee" && <><label>Employee record ID<input required value={employee} onChange={e => setEmployee(e.target.value)} maxLength={24} /></label><p>A reset email is sent directly to the employee. You cannot see or set their password.</p></>}
+        {mode === "employee" && <>
+          <EmployeeRecoveryPicker selected={employee} onSelect={setEmployee} disabled={busy} />
+          <p>A reset email is sent to the employee’s registered login address. You cannot see or set their password.</p>
+        </>}
         {mode === "reset" && <label>Reset code<input required value={token} onChange={e => setToken(e.target.value)} maxLength={68} autoComplete="one-time-code" spellCheck={false} /></label>}
         {mode === "change" && <label>Current password<input type={show ? "text" : "password"} required value={current} onChange={e => setCurrent(e.target.value)} autoComplete="current-password" maxLength={128} /></label>}
         {["reset", "change"].includes(mode) && <>
@@ -101,7 +108,7 @@ export default function PasswordCenter({ user, organizationId = "", email = "", 
           <label className="password-check"><input type="checkbox" checked={show} onChange={e => setShow(e.target.checked)} /> Show passwords</label>
           <p>Use a unique passphrase of at least 15 characters. All existing sessions will be invalidated.</p>
         </>}
-        <div className="password-actions"><button type="submit" className="password-primary" disabled={busy}>{busy ? "Please wait…" : ["forgot","employee"].includes(mode) ? "Send reset email" : "Update password"}</button><button type="button" disabled={busy} onClick={() => open("")}>Cancel</button>{mode === "forgot" && message && <button type="button" disabled={busy} onClick={() => open("reset")}>Enter reset code</button>}</div>
+        <div className="password-actions"><button type="submit" className="password-primary" disabled={busy || (mode === "employee" && !employee)}>{busy ? "Please wait…" : ["forgot","employee"].includes(mode) ? "Send reset email" : "Update password"}</button><button type="button" disabled={busy} onClick={() => open("")}>Cancel</button>{mode === "forgot" && message && <button type="button" disabled={busy} onClick={() => open("reset")}>Enter reset code</button>}</div>
       </form>}
     </div>}
   </section>;

@@ -11,6 +11,7 @@ function EmployeeDetails({
   employeeMap,
   onClose,
   onEdit,
+  onResetPassword,
 }) {
   if (!employee) return null;
 
@@ -25,6 +26,15 @@ function EmployeeDetails({
           <button type="button" className="btn btn-secondary" onClick={onClose}>
             Close
           </button>
+          {onResetPassword && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => onResetPassword(employee)}
+            >
+              Send reset email
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-primary"

@@ -10,6 +10,7 @@ import {
   Eye,
   Pencil,
   KeyRound,
+  Mail,
   Power,
   ListFilter,
 } from "lucide-react";
@@ -30,6 +31,7 @@ import {
   createEmployeeAccount,
   updateEmployee,
   updateEmployeeStatus,
+  sendEmployeeResetEmail,
 } from "../../services/employeeService";
 
 import {
@@ -130,6 +132,7 @@ function IconButton({
 export default function Employees({
   onNotify,
   onEmployeeChanged,
+  user,
 }) {
   const [version, setVersion] = useState(0);
   const [snapshot, setSnapshot] = useState(null);
@@ -423,6 +426,30 @@ export default function Employees({
     }
   }
 
+  const canAssist = user?.role_names?.some(
+    (role) => ["org_admin", "hr_manager"].includes(role),
+  );
+
+  function canReset(employee) {
+    return Boolean(
+      canAssist && employee?.user_id && employee.status === "active",
+    );
+  }
+
+  async function handleEmployeeReset() {
+    if (!dialog?.employee || !canReset(dialog.employee) || saving) return;
+    setSaving(true);
+    try {
+      const result = await sendEmployeeResetEmail(getRecordId(dialog.employee));
+      onNotify?.(result.message || "Password reset requested.", "success");
+      setDialog(null);
+    } catch (error) {
+      onNotify?.(error.message || "Unable to request password reset.", "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   const columns = [
     {
       key: "employee",
@@ -535,6 +562,14 @@ export default function Employees({
                 }
               />
             )}
+
+          {canReset(employee) && (
+            <IconButton
+              icon={Mail}
+              label="Send password reset email"
+              onClick={() => openDialog("reset", employee)}
+            />
+          )}
 
           <IconButton
             icon={Power}
@@ -809,6 +844,7 @@ export default function Employees({
           branchMap={branchMap}
           employeeMap={employeeMap}
           onClose={closeDialog}
+          onResetPassword={canReset(dialog.employee) ? (employee) => openDialog("reset", employee) : undefined}
           onEdit={(employee) =>
             openDialog("form", employee)
           }
@@ -833,6 +869,19 @@ export default function Employees({
               "success",
             );
           }}
+        />
+      )}
+
+      {dialog?.kind === "reset" && (
+        <ConfirmDialog
+          isOpen
+          title="Send password reset email"
+          message={<span style={{ color: "var(--text)" }}>Request a password reset email for {displayName(dialog.employee)} ({dialog.employee.employee_code})? The backend will send it to the registered login email if the account is eligible. The current password will not change until the employee completes recovery.</span>}
+          confirmLabel="Send reset email"
+          confirmVariant="primary"
+          isLoading={saving}
+          onConfirm={handleEmployeeReset}
+          onCancel={closeDialog}
         />
       )}
 

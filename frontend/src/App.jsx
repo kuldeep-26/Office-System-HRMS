@@ -118,6 +118,7 @@ function App() {
       case "Employees":
         return (
           <Employees
+            user={user}
             onNotify={addToast}
             onEmployeeChanged={() => refreshMetric("employees")}
           />

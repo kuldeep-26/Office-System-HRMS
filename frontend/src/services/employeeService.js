@@ -39,10 +39,45 @@ export function updateEmployeeStatus(employeeId, status) {
   });
 }
 
-// Create employee application login
+// Create employee login account
 export function createEmployeeAccount(employeeId, payload) {
   return apiRequest(`/employee-accounts/${employeeId}`, {
     method: "POST",
     body: payload,
   });
+}
+
+// Search eligible employee password recovery accounts
+export function searchEmployeeRecoveryAccounts({
+  search = "",
+  skip = 0,
+  limit = 20,
+  signal,
+} = {}) {
+  return apiRequest(
+    "/password/employees/recovery-accounts/search",
+    {
+      method: "POST",
+      body: {
+        search,
+        skip,
+        limit,
+      },
+      signal,
+    },
+  );
+}
+
+// Send employee password reset email
+export function sendEmployeeResetEmail(employeeId) {
+  if (!/^[0-9a-f]{24}$/i.test(String(employeeId || ""))) {
+    throw new Error("Invalid employee record ID.");
+  }
+
+  return apiRequest(
+    `/password/employees/${employeeId}/send-reset`,
+    {
+      method: "POST",
+    },
+  );
 }
