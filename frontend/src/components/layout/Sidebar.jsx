@@ -17,6 +17,7 @@ import {
   ChevronRight,
   Menu,
   X,
+  Settings,
 } from "lucide-react";
 
 const groups = [
@@ -37,6 +38,7 @@ const groups = [
       { name: "Branches", icon: MapPin },
       { name: "Documents", icon: Files },
       { name: "Payroll", icon: Wallet },
+      { name: "Settings", icon: Settings },
     ],
   },
   {

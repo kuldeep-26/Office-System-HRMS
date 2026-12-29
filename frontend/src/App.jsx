@@ -24,6 +24,7 @@ import { useDashboard } from "./hooks/useDashboard";
 import DashboardHeader, {
   ThemeToggle,
 } from "./components/layout/DashboardHeader";
+import OrganizationSettings from "./pages/Settings/OrganizationSettings";
 
 function App() {
   const [organizationId, setOrganizationId] = useState("");
@@ -104,6 +105,12 @@ function App() {
 
   function renderSection() {
     switch (activeSection) {
+      case "Settings":
+        return (
+          <OrganizationSettings
+            onNavigate={setActiveSection}
+          />
+        );
       case "Overview":
         return (
           <Overview

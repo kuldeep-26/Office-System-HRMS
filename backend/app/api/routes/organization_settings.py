@@ -1,112 +1,131 @@
-"""Organization-scoped settings for the existing admin portal.
-
-Platform organization creation, slug, status, and admin provisioning remain
-in the original platform-authenticated organizations router.
-"""
-
 from datetime import datetime, timezone
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, field_validator
-from pymongo import ReturnDocument
-from pymongo.errors import PyMongoError
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from app.api.dependencies.permissions import get_current_organization_user
 from app.db.dependencies import get_database
-from app.schemas.organization import OrganizationResponse, Weekday
 
-router = APIRouter(prefix="/organization-settings", tags=["Organization Settings"])
+router = APIRouter(
+    prefix="/organization-settings",
+    tags=["Organization Settings"],
+)
 
 
-class OrganizationSettingsUpdate(BaseModel):
+class CompanyProfile(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    name: str = Field(min_length=2, max_length=100)
-    timezone: str = Field(min_length=1, max_length=100)
-    currency: str = Field(min_length=3, max_length=3)
-    working_days: list[Weekday] = Field(min_length=1, max_length=7)
-
-    @field_validator("timezone")
-    @classmethod
-    def valid_timezone(cls, value: str) -> str:
-        try:
-            ZoneInfo(value)
-        except (ZoneInfoNotFoundError, ValueError) as exc:
-            raise ValueError("Use a valid IANA timezone, e.g. Asia/Kolkata") from exc
-        return value
-
-    @field_validator("currency")
-    @classmethod
-    def valid_currency(cls, value: str) -> str:
-        if not value.isascii() or not value.isalpha():
-            raise ValueError("Currency must be three ASCII letters")
-        return value.upper()
-
-    @field_validator("working_days")
-    @classmethod
-    def unique_days(cls, values: list[Weekday]) -> list[Weekday]:
-        if len(values) != len(set(values)):
-            raise ValueError("Working days cannot contain duplicates")
-        order = ["monday", "tuesday", "wednesday", "thursday",
-                 "friday", "saturday", "sunday"]
-        return [day for day in order if day in values]
+    legal_name: str = Field(min_length=2, max_length=150)
+    contact_email: EmailStr | None = None
+    phone: str = Field(default="", max_length=30)
+    address: str = Field(default="", max_length=300)
+    city: str = Field(default="", max_length=100)
+    state: str = Field(default="", max_length=100)
+    postal_code: str = Field(default="", max_length=20)
+    country: str = Field(default="", max_length=100)
 
 
-async def require_org_admin(current_user=Depends(get_current_organization_user)):
-    if "org_admin" not in current_user.get("role_names", []):
-        raise HTTPException(status_code=403, detail="Organization admin access required")
-    if not ObjectId.is_valid(current_user.get("organization_id")):
-        raise HTTPException(status_code=403, detail="Invalid organization context")
-    return current_user
+async def require_org_admin(
+    user=Depends(get_current_organization_user),
+):
+    if "org_admin" not in user.get("role_names", []):
+        raise HTTPException(403, "Organization administrator required")
+    return user
 
 
-def org_filter(current_user: dict) -> dict:
-    # Tenant is derived from the validated session, never request data.
-    return {"_id": ObjectId(current_user["organization_id"]), "status": "active"}
+async def get_active_org(db, user):
+    # Organization comes from the authenticated user, never the request body.
+    org_id = ObjectId(user["organization_id"])
+    org = await db.organizations.find_one({
+        "_id": org_id,
+        "status": "active",
+    })
+    if not org:
+        raise HTTPException(404, "Active organization not found")
+    return org
 
 
-def serialize(document: dict | None) -> dict:
-    if not document:
-        raise HTTPException(status_code=404, detail="Active organization not found")
+async def settings_response(db, org):
+    profile = CompanyProfile.model_validate(
+        org.get("profile") or {"legal_name": org["name"]}
+    ).model_dump(mode="json")
+
+    async def exists(collection):
+        return await db[collection].find_one(
+            {"organization_id": org["_id"], "status": "active"},
+            {"_id": 1},
+        ) is not None
+
+    steps = [
+        {
+            "key": "profile",
+            "label": "Company profile",
+            "complete": bool(profile["contact_email"] and profile["city"]
+                             and profile["country"]),
+            "section": "Settings",
+        },
+        {
+            "key": "calendar",
+            "label": "Working calendar configured",
+            "complete": bool(org.get("timezone") and org.get("currency")
+                             and org.get("working_days")),
+            "section": None,
+        },
+    ]
+    for collection, label, section in [
+        ("branches", "First active branch", "Branches"),
+        ("departments", "First active department", "Departments"),
+        ("designations", "First active designation", "Designations"),
+        ("employees", "First active employee", "Employees"),
+        ("leave_types", "First active leave type", "Leave"),
+        ("leave_policies", "First active leave policy", "Leave"),
+    ]:
+        steps.append({
+            "key": collection,
+            "label": label,
+            "complete": await exists(collection),
+            "section": section,
+        })
+
     return {
-        "id": str(document["_id"]),
-        "name": document["name"],
-        "slug": document["slug"],
-        "timezone": document["timezone"],
-        "currency": document["currency"],
-        "working_days": document.get("working_days", []),
-        "status": document["status"],
+        "organization": {
+            "id": str(org["_id"]),
+            "name": org["name"],
+            "slug": org["slug"],
+            "timezone": org.get("timezone", ""),
+            "currency": org.get("currency", ""),
+            "working_days": org.get("working_days", []),
+            "status": org["status"],
+        },
+        "profile": profile,
+        "onboarding": steps,
     }
 
 
-@router.get("/", response_model=OrganizationResponse)
-async def get_organization_settings(
-    current_user=Depends(require_org_admin),
+@router.get("")
+async def get_settings(
+    user=Depends(require_org_admin),
     db=Depends(get_database),
 ):
-    try:
-        document = await db.organizations.find_one(org_filter(current_user))
-    except PyMongoError as exc:
-        raise HTTPException(status_code=500, detail="Database operation failed") from exc
-    return serialize(document)
+    org = await get_active_org(db, user)
+    return await settings_response(db, org)
 
 
-@router.put("/", response_model=OrganizationResponse)
-async def update_organization_settings(
-    payload: OrganizationSettingsUpdate,
-    current_user=Depends(require_org_admin),
+@router.put("/profile")
+async def save_profile(
+    profile: CompanyProfile,
+    user=Depends(require_org_admin),
     db=Depends(get_database),
 ):
-    update = payload.model_dump()
-    update["updated_at"] = datetime.now(timezone.utc)
-    try:
-        document = await db.organizations.find_one_and_update(
-            org_filter(current_user),
-            {"$set": update},
-            return_document=ReturnDocument.AFTER,
-        )
-    except PyMongoError as exc:
-        raise HTTPException(status_code=500, detail="Database operation failed") from exc
-    return serialize(document)
+    org = await get_active_org(db, user)
+    result = await db.organizations.update_one(
+        {"_id": org["_id"], "status": "active"},
+        {"$set": {
+            "profile": profile.model_dump(mode="json"),
+            "updated_at": datetime.now(timezone.utc),
+        }},
+    )
+    if not result.matched_count:
+        raise HTTPException(404, "Active organization not found")
+    return {"profile": profile.model_dump(mode="json")}
