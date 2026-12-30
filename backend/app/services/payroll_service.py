@@ -1,3 +1,4 @@
+from app.services.calendar_rules import applies
 from bson import ObjectId
 from app.repositories.leave_request_repository import LeaveRequestRepository
 from app.repositories.leave_type_repository import LeaveTypeRepository
@@ -243,6 +244,7 @@ class PayrollService:
             period_end,
         )
 
+        calendar["holidays"] = [h for h in calendar["holidays"] if applies(h, employee)]
         scheduled_days = PayrollCalculator.count_scheduled_working_days(
             calendar["working_days"],
             calendar["holidays"],

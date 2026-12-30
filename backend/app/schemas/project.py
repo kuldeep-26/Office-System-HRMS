@@ -136,6 +136,7 @@ class ProjectStatusUpdate(BaseModel):
 
 
 class ProjectResponse(BaseModel):
+    public_code: str | None = None
     id: str
     organization_id: str
     name: str

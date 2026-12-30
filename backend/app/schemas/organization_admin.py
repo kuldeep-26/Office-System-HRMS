@@ -12,6 +12,7 @@ class OrganizationAdminCreateRequest(BaseModel):
 
 
 class OrganizationAdminResponse(BaseModel):
+    public_code: str | None = None
 
     id: str
     organization_id: str

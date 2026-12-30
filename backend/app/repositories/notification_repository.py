@@ -1,3 +1,4 @@
+from app.core.public_codes import assign_code
 from datetime import datetime, timezone
 
 from bson import ObjectId
@@ -14,6 +15,7 @@ class NotificationRepository:
         notification_data["created_at"] = now
         notification_data.setdefault("is_read", False)
 
+        await assign_code(self.collection, notification_data)
         result = await self.collection.insert_one(notification_data)
 
         return await self.get_by_id(

@@ -1,3 +1,4 @@
+from app.core.public_codes import assign_code
 
 from datetime import datetime, timezone, time
 
@@ -88,6 +89,7 @@ class AttendanceCorrectionRepository:
         if session is not None:
             insert_options["session"] = session
 
+        await assign_code(self.collection, data)
         result = await self.collection.insert_one(
             data,
             **insert_options

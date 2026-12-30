@@ -92,6 +92,7 @@ def serialize_correction(correction):
 
     response = {
         "id": str(correction["_id"]),
+        "public_code": correction.get("public_code"),
         "organization_id": str(correction["organization_id"]),
         "employee_id": str(correction["employee_id"]),
         "correction_type": correction["correction_type"],

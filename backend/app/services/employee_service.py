@@ -216,6 +216,9 @@ class EmployeeService:
         if not existing:
             return None
 
+        if "employee_code" in update_data:
+            if update_data.pop("employee_code") != existing.get("employee_code"):
+                raise ValueError("Employee code cannot be changed")
         await self._validate_references(
             organization_id,
             update_data,
@@ -270,6 +273,18 @@ class EmployeeService:
             for employee in employees
             if employee is not None
         ]
+
+        for kind, collection in (("department", "departments"), ("designation", "designations"), ("branch", "branches")):
+            ids = {ObjectId(e[kind + "_id"]) for e in employees if e.get(kind + "_id")}
+            if not ids:
+                continue
+            rows = await self.db[collection].find(
+                {"organization_id": ObjectId(organization_id), "_id": {"$in": list(ids)}},
+                {"public_code": 1},
+            ).to_list(length=len(ids))
+            lookup = {str(row["_id"]): row.get("public_code") for row in rows}
+            for employee in employees:
+                employee[kind + "_code"] = lookup.get(employee.get(kind + "_id"))
 
         user_ids = {
             ObjectId(employee["user_id"])

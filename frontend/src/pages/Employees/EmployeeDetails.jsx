@@ -92,7 +92,7 @@ function EmployeeDetails({
           <span className="detail-label">Department</span>
           <span className="detail-value">
             {departmentMap.get(employee.department_id) ||
-              employee.department_id ||
+              employee.department_code || employee.department_id ||
               "—"}
           </span>
         </div>
@@ -100,14 +100,14 @@ function EmployeeDetails({
           <span className="detail-label">Designation</span>
           <span className="detail-value">
             {designationMap.get(employee.designation_id) ||
-              employee.designation_id ||
+              employee.designation_code || employee.designation_id ||
               "—"}
           </span>
         </div>
         <div className="detail-item">
           <span className="detail-label">Branch</span>
           <span className="detail-value">
-            {branchMap.get(employee.branch_id) || employee.branch_id || "—"}
+            {branchMap.get(employee.branch_id) || employee.branch_code || employee.branch_id || "—"}
           </span>
         </div>
         <div className="detail-item">

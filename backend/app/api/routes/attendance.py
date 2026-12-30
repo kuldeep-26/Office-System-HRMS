@@ -63,6 +63,8 @@ def serialize_attendance(record: dict):
 
     response = {
         "id": str(record["_id"]),
+        "public_code": record.get("public_code"),
+        "shift": record.get("shift"),
         "organization_id": str(record["organization_id"]),
         "employee_id": str(record["employee_id"]),
         "session_id": record["session_id"],

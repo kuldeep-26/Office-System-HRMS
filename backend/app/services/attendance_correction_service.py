@@ -215,6 +215,15 @@ class AttendanceCorrectionService:
 
         correction_type = data["correction_type"]
         original_event_id = data.get("original_event_id")
+        if original_event_id and not ObjectId.is_valid(original_event_id):
+            event = await self.db.attendance_records.find_one({
+                "organization_id": ObjectId(organization_id),
+                "employee_id": ObjectId(employee_id),
+                "public_code": original_event_id.upper(),
+            }, {"_id": 1})
+            if not event:
+                raise ValueError("Original attendance event not found")
+            original_event_id = data["original_event_id"] = str(event["_id"])
 
         organization_timezone = self._get_organization_timezone(
             organization
@@ -637,7 +646,13 @@ class AttendanceCorrectionService:
         if isinstance(attendance_date, datetime):
             attendance_date = attendance_date.date()
 
-        if check_in_local_date != attendance_date:
+        shift = open_session.get("shift") or {}
+        overnight_end = (shift.get("end") or "")[:10]
+        overnight = (shift.get("start") or "")[:10] != overnight_end
+        if check_in_local_date != attendance_date and not (
+            overnight and overnight_end == attendance_date.isoformat()
+            and (attendance_date - check_in_local_date).days == 1
+        ):
             raise ValueError(
                 "The open attendance session does not belong "
                 "to the correction attendance date"
@@ -676,6 +691,7 @@ class AttendanceCorrectionService:
                 "organization_id": organization_id,
                 "employee_id": employee_id,
                 "session_id": open_session["session_id"],
+                "shift": open_session.get("shift"),
                 "event_type": "check_out",
                 "event_time": event_time,
                 "source": "admin",
@@ -864,6 +880,7 @@ class AttendanceCorrectionService:
                 "source": "admin",
                 "created_by_user_id": reviewer_user_id,
                 "correction_id": str(correction["_id"]),
+                "shift": original_event.get("shift"),
                 "corrects_event_id": str(original_event["_id"])
             },
             session=session
@@ -956,6 +973,7 @@ class AttendanceCorrectionService:
                 "source": "admin",
                 "created_by_user_id": reviewer_user_id,
                 "correction_id": str(correction["_id"]),
+                "shift": original_event.get("shift"),
                 "corrects_event_id": str(original_event["_id"])
             },
             session=session

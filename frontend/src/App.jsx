@@ -1,3 +1,4 @@
+import LeaveCalendar from "./pages/Leave/LeaveCalendar";
 import { useCallback, useState, useEffect } from "react";
 import "./App.css";
 import "./components/common/common.css";
@@ -24,6 +25,8 @@ import { useDashboard } from "./hooks/useDashboard";
 import DashboardHeader, {
   ThemeToggle,
 } from "./components/layout/DashboardHeader";
+import AttendanceReports from "./pages/AttendanceReports/AttendanceReports";
+import Shifts from "./pages/Shifts/Shifts";
 import OrganizationSettings from "./pages/Settings/OrganizationSettings";
 
 function App() {
@@ -105,6 +108,11 @@ function App() {
 
   function renderSection() {
     switch (activeSection) {
+      case "Leave calendar": return <LeaveCalendar />;
+      case "Attendance review":
+        return <AttendanceReports />;
+      case "Shifts":
+        return <Shifts />;
       case "Settings":
         return (
           <OrganizationSettings
@@ -183,6 +191,7 @@ function App() {
     return (
       <main className="dashboard-layout">
         <Sidebar
+          canManageShifts={user?.role_names?.includes("org_admin")}
           activeSection={activeSection}
           onSectionChange={setActiveSection}
         />
@@ -238,7 +247,7 @@ function App() {
               type="text"
               value={organizationId}
               onChange={(event) => setOrganizationId(event.target.value)}
-              placeholder="Enter your organization ID"
+              placeholder="ORG_001 or existing organization ID"
               autoComplete="off"
               required
             />

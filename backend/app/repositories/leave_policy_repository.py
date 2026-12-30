@@ -1,3 +1,4 @@
+from app.core.public_codes import assign_code
 from bson.decimal128 import Decimal128
 from decimal import Decimal
 from datetime import date, datetime, time, timezone
@@ -50,6 +51,7 @@ class LeavePolicyRepository:
         data["created_at"] = now
         data["updated_at"] = now
 
+        await assign_code(self.collection, data)
         result = await self.collection.insert_one(
             data,
             **options

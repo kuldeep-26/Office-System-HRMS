@@ -4,6 +4,8 @@ import {
   LayoutDashboard,
   Users,
   Clock3,
+  ClipboardList,
+  CalendarClock,
   CalendarDays,
   Network,
   BriefcaseBusiness,
@@ -27,6 +29,9 @@ const groups = [
       { name: "Overview", icon: LayoutDashboard },
       { name: "Employees", icon: Users },
       { name: "Attendance", icon: Clock3 },
+      { name: "Attendance review", icon: ClipboardList },
+      { name: "Leave calendar", icon: CalendarDays },
+      { name: "Shifts", icon: CalendarClock },
       { name: "Leave", icon: CalendarDays },
     ],
   },
@@ -52,6 +57,7 @@ const groups = [
 ];
 
 export default function Sidebar({
+  canManageShifts,
   activeSection,
   onSectionChange,
 }) {
@@ -96,7 +102,7 @@ export default function Sidebar({
               {group.label}
             </p>
 
-            {group.items.map(({ name, icon: Icon }) => {
+            {group.items.filter((item) => !["Shifts", "Attendance review", "Leave calendar"].includes(item.name) || canManageShifts).map(({ name, icon: Icon }) => {
               const active = activeSection === name;
 
               return (

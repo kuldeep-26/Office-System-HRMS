@@ -18,6 +18,8 @@ class AttendanceActionCreate(BaseModel):
 
 
 class AttendanceResponse(BaseModel):
+    public_code: str | None = None
+    shift: dict | None = None
     """
     Response schema for an attendance event.
     """

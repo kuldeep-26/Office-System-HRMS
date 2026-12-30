@@ -172,7 +172,7 @@ class LeaveBalanceTransactionService:
 
         return self._serialize(existing)
 
-    async def create_transaction(self, organization_id, current_user, data):
+    async def create_transaction(self, organization_id, current_user, data, *, guard=None):
         organization_id = self._to_object_id(
             organization_id, "organization_id"
         )
@@ -357,6 +357,9 @@ class LeaveBalanceTransactionService:
             )
             if not policy:
                 raise ValueError("The balance's active leave policy was not found")
+
+            if guard:
+                await guard(session, employee, balance, policy)
 
             if transaction_type == "carry_forward":
                 if not policy.get("carry_forward_enabled", False):

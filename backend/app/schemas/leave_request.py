@@ -98,6 +98,7 @@ class LeaveRequestReview(BaseModel):
 
 
 class LeaveRequestResponse(BaseModel):
+    public_code: str | None = None
     id: str
     organization_id: str
     employee_id: str

@@ -196,7 +196,7 @@ export default function Projects({ onNotify }) {
   const filtered = data.projects.filter((row) => (status === "all" || row.status === status) &&
     (owner === "all" || row.owner_id === owner) &&
     (deadline === "all" || (deadline === "late" ? isLate(row) : deadline === "none" ? !row.due_date : Boolean(row.due_date) && !isLate(row))) &&
-    [row.name, row.description, nameOf(row.owner_id), ...teamIds(row).map(nameOf)].some((value) => String(value || "").toLowerCase().includes(q)));
+    [row.public_code, row.name, row.description, nameOf(row.owner_id), ...teamIds(row).map(nameOf)].some((value) => String(value || "").toLowerCase().includes(q)));
   if (sort === "name") filtered.sort((a, b) => a.name.localeCompare(b.name));
   if (sort === "due") filtered.sort((a, b) => (day(a.due_date) || "9999").localeCompare(day(b.due_date) || "9999"));
   const currentPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)));
@@ -207,7 +207,7 @@ export default function Projects({ onNotify }) {
     {canManage && nextProjectStatuses(row.status).length > 0 && button("Change status", () => open("status", row, nextProjectStatuses(row.status)[0]), true)}
   </div>;
   const columns = [
-    { key: "name", label: "Project", render: (row) => <strong style={WRAP}>{row.name}</strong> },
+    { key: "name", label: "Project", render: (row) => <strong style={WRAP}>{row.name} {row.public_code}</strong> },
     { key: "owner", label: "Owner", render: (row) => nameOf(row.owner_id) },
     { key: "status", label: "Status", render: (row) => <StatusBadge status={row.status}/> },
     { key: "due_date", label: "Deadline", render: (row) => <span style={{ color: isLate(row) ? "var(--red)" : "var(--text)" }}>{dateLabel(row.due_date)}</span> },
@@ -250,7 +250,7 @@ export default function Projects({ onNotify }) {
         {view === "list" || loading || !visible.length ? <DataTable columns={columns} rows={visible} loading={loading} emptyTitle="No matching projects" emptyDescription="Try clearing the filters or create a project."/> :
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 270px), 1fr))", gap: 14 }}>
             {visible.map((row) => <article key={getRecordId(row)} style={{ ...PANEL, display: "grid", gap: 14 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "start" }}><h3 style={{ ...WRAP, margin: 0, fontSize: 17 }}>{row.name}</h3><StatusBadge status={row.status}/></div>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "start" }}><h3 style={{ ...WRAP, margin: 0, fontSize: 17 }}>{row.name} {row.public_code}</h3><StatusBadge status={row.status}/></div>
               {row.description && <p style={{ ...MUTED, ...WRAP, margin: 0, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{row.description}</p>}
               <div style={{ display: "grid", gap: 6, ...MUTED }}><span style={WRAP}>Owner: {nameOf(row.owner_id)}</span><span>Team: {teamIds(row).length} members</span><span style={{ color: isLate(row) ? "var(--red)" : "var(--text-muted)" }}>Due: {dateLabel(row.due_date)} {isLate(row) && "· Overdue"}</span></div>
               <Progress stats={stats(row)} available={!errors.tasks} scoped={scoped}/>
@@ -265,7 +265,7 @@ export default function Projects({ onNotify }) {
       footer={<>{button(dialog.kind === "details" ? "Close" : "Cancel", close)}{dialog.kind !== "details" && <button type="submit" form="project-form" className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : "Save"}</button>}</>}>
       <ErrorMessage message={error}/>
       {dialog.kind === "details" ? <div style={{ display: "grid", gap: 16 }}>
-        <section style={PANEL}><StatusBadge status={dialog.row.status}/><h3 style={WRAP}>{dialog.row.name}</h3><p style={{ ...WRAP, whiteSpace: "pre-wrap" }}>{dialog.row.description || "No description"}</p><p>Start: {dateLabel(dialog.row.start_date)} · Due: {dateLabel(dialog.row.due_date)}</p><Progress stats={stats(dialog.row)} available={!errors.tasks} scoped={scoped}/></section>
+        <section style={PANEL}><StatusBadge status={dialog.row.status}/><h3 style={WRAP}>{dialog.row.name} {dialog.row.public_code}</h3><p style={{ ...WRAP, whiteSpace: "pre-wrap" }}>{dialog.row.description || "No description"}</p><p>Start: {dateLabel(dialog.row.start_date)} · Due: {dateLabel(dialog.row.due_date)}</p><Progress stats={stats(dialog.row)} available={!errors.tasks} scoped={scoped}/></section>
         <section style={PANEL}><h3>Project team</h3><p style={WRAP}><strong>Owner:</strong> {nameOf(dialog.row.owner_id)}</p><ul>{teamIds(dialog.row).filter((id) => id !== dialog.row.owner_id).map((id) => <li key={id} style={WRAP}>{nameOf(id)}</li>)}</ul></section>
         <h3>{scoped ? "My visible project tasks" : "Project tasks"}</h3>
         <ErrorMessage message={errors.tasks}/>
@@ -281,7 +281,7 @@ export default function Projects({ onNotify }) {
           <ProjectFields form={form} setForm={setForm} employees={data.employees}/>
           {removedAssignees.length > 0 && <p className="full-width" style={{ color: "var(--amber)" }}>Warning: {removedAssignees.length} visible open task(s) are assigned to removed team members. Reassign tasks before removing members.</p>}
         </> : <>
-          <div className="full-width" style={PANEL}><h3>{dialog.row.name}</h3><StatusBadge status={dialog.row.status}/></div>
+          <div className="full-width" style={PANEL}><h3>{dialog.row.name} {dialog.row.public_code}</h3><StatusBadge status={dialog.row.status}/></div>
           <Field label="New status" wide><select value={form.status} onChange={(e) => setForm({ status: e.target.value, confirmed: false })}>{nextProjectStatuses(dialog.row.status).map((key) => <option key={key} value={key}>{label(key)}</option>)}</select></Field>
           {["completed", "archived"].includes(form.status) && <p className="full-width" style={{ color: "var(--amber)" }}>This status is final. {errors.tasks ? "Task counts unavailable." : stats(dialog.row).open + (scoped ? " visible" : "") + " open task(s) remain."} Resolve open work first; creating or editing tasks in closed projects is blocked by the backend.</p>}
           <label className="full-width"><input type="checkbox" required checked={form.confirmed} onChange={(e) => setForm({ ...form, confirmed: e.target.checked })}/> Confirm status change</label>

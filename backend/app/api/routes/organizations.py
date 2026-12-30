@@ -73,6 +73,7 @@ def organization_response(doc):
     return {
         "id": str(doc["_id"]),
         "name": doc["name"],
+        "organization_code": doc.get("organization_code"),
         "slug": doc["slug"],
         "timezone": doc["timezone"],
         "currency": doc["currency"],
@@ -87,6 +88,7 @@ def admin_response(doc):
         "organization_id": str(doc["organization_id"]),
         "full_name": doc["full_name"],
         "email": doc["email"],
+        "public_code": doc.get("public_code"),
         "role_ids": [str(role) for role in doc.get("role_ids", [])],
         "status": doc["status"],
     }
@@ -141,6 +143,7 @@ async def create_organization(
         return {
             "id": str(organization["_id"]),
             "name": organization["name"],
+            "organization_code": organization.get("organization_code"),
             "slug": organization["slug"],
             "timezone": organization["timezone"],
             "currency": organization["currency"],
@@ -193,7 +196,7 @@ async def list_organizations(
         filters["status"] = state
     if search.strip():
         pattern = {"$regex": re.escape(search.strip()), "$options": "i"}
-        filters["$or"] = [{"name": pattern}, {"slug": pattern}]
+        filters["$or"] = [{"name": pattern}, {"slug": pattern}, {"organization_code": pattern}]
         if ObjectId.is_valid(search.strip()):
             filters["$or"].append({"_id": ObjectId(search.strip())})
     total = await db.organizations.count_documents(filters)
@@ -210,7 +213,7 @@ async def list_organization_admins(organization_id: str, db=Depends(get_database
     role_id = await org_admin_role(db)
     docs = await db.users.find(
         {"organization_id": org_id, "role_ids": role_id},
-        {"full_name": 1, "email": 1, "organization_id": 1, "role_ids": 1, "status": 1},
+        {"full_name": 1, "email": 1, "organization_id": 1, "role_ids": 1, "public_code": 1, "status": 1},
     ).sort([("full_name", 1), ("_id", 1)]).to_list(length=None)
     return [admin_response(doc) for doc in docs]
 
@@ -228,7 +231,7 @@ async def update_admin_status(
     filters = {"_id": ObjectId(admin_id), "organization_id": org_id,
                "role_ids": [role_id], "employee_id": None}
     projection = {"full_name": 1, "email": 1, "organization_id": 1,
-                  "role_ids": 1, "status": 1}
+                  "role_ids": 1, "public_code": 1, "status": 1}
     await db.users.update_one(
         {**filters, "status": {"$ne": data.status}},
         {"$set": {"status": data.status, "updated_at": datetime.now(timezone.utc)},
@@ -260,6 +263,7 @@ async def get_organization(
         return {
             "id": str(organization["_id"]),
             "name": organization["name"],
+            "organization_code": organization.get("organization_code"),
             "slug": organization["slug"],
             "timezone": organization["timezone"],
             "currency": organization["currency"],
@@ -300,6 +304,7 @@ async def update_organization(
         return {
             "id": str(organization["_id"]),
             "name": organization["name"],
+            "organization_code": organization.get("organization_code"),
             "slug": organization["slug"],
             "timezone": organization["timezone"],
             "currency": organization["currency"],
@@ -342,6 +347,7 @@ async def update_organization_status(
         return {
             "id": str(organization["_id"]),
             "name": organization["name"],
+            "organization_code": organization.get("organization_code"),
             "slug": organization["slug"],
             "timezone": organization["timezone"],
             "currency": organization["currency"],

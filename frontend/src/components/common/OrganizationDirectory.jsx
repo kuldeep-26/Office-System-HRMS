@@ -230,7 +230,7 @@ export default function OrganizationDirectory({ kind, onNotify }) {
   const q = search.trim().toLowerCase();
   const groups = kind === "designation" ? [...new Set(data.rows.map((row) => row.department_id || ""))].map((id) => [id, departmentLabel(id)]) : [...new Set(data.rows.map((row) => row.city || ""))].map((city) => [city, city || "No city"]);
   const filtered = data.rows.filter((row) => (status === "all" || row.status === status) && (kind === "department" || groupFilter === "all" || groupFilter === (kind === "designation" ? row.department_id || "" : row.city || "")) &&
-    [...cfg.fields.map(([key]) => row[key]), kind === "designation" ? departmentLabel(row.department_id) : ""].some((value) => String(value || "").toLowerCase().includes(q)));
+    [row.public_code, ...cfg.fields.map(([key]) => row[key]), kind === "designation" ? departmentLabel(row.department_id) : ""].some((value) => String(value || "").toLowerCase().includes(q)));
   if (sort === "name") filtered.sort((a, b) => String(a[cfg.key]).localeCompare(String(b[cfg.key])));
   if (sort === "headcount") filtered.sort((a, b) => counts(b).active - counts(a).active);
   const currentPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)));
@@ -270,7 +270,7 @@ export default function OrganizationDirectory({ kind, onNotify }) {
     </div>;
   }
   const columns = [
-    { key: cfg.key, label: capitalize(cfg.unit), render: (row) => <strong style={WRAP}>{row[cfg.key]}</strong> },
+    { key: cfg.key, label: capitalize(cfg.unit), render: (row) => <strong style={WRAP}>{row[cfg.key]} {row.public_code}</strong> },
     ...(kind === "designation" ? [{ key: "department", label: "Department", render: (row) => departmentLabel(row.department_id) }] : kind === "branch" ? [{ key: "location", label: "Location", render: locationLabel }] : [{ key: "description", label: "Description", render: (row) => <span style={WRAP}>{row.description || "—"}</span> }]),
     { key: "employees", label: scoped ? "Visible active employees" : "Active employees", render: (row) => availableEmployees ? counts(row).active : "—" },
     ...(kind === "department" ? [{ key: "designations", label: "Designations", render: (row) => errors.designations ? "—" : linkedDesignations(getRecordId(row)).length }] : []),
@@ -278,7 +278,7 @@ export default function OrganizationDirectory({ kind, onNotify }) {
     { key: "actions", label: "Actions", render: (row) => actions(row) },
   ];
   function exportRows() {
-    csvExport(cfg.title.toLowerCase(), [[capitalize(cfg.unit), ...cfg.fields.filter(([key]) => key !== cfg.key).map(([, label]) => label), "Status", scoped ? "Visible active employees" : "Active employees"], ...filtered.map((row) => [row[cfg.key], ...cfg.fields.filter(([key]) => key !== cfg.key).map(([key]) => key === "department_id" ? departmentLabel(row[key]) : row[key]), row.status, availableEmployees ? counts(row).active : ""])]);
+    csvExport(cfg.title.toLowerCase(), [["Code", capitalize(cfg.unit), ...cfg.fields.filter(([key]) => key !== cfg.key).map(([, label]) => label), "Status", scoped ? "Visible active employees" : "Active employees"], ...filtered.map((row) => [row.public_code, row[cfg.key], ...cfg.fields.filter(([key]) => key !== cfg.key).map(([key]) => key === "department_id" ? departmentLabel(row[key]) : row[key]), row.status, availableEmployees ? counts(row).active : ""])]);
   }
   if (!canRead) return <div className="page-section"><h1>{cfg.title}</h1><div className="panel-card">Your current role does not have access to this directory.</div></div>;
   return <div className="page-section" style={{ minWidth: 0 }}>
@@ -309,7 +309,7 @@ export default function OrganizationDirectory({ kind, onNotify }) {
           <div className="toolbar" style={{ marginBottom: 14 }}><div className="tabs-bar">{[["cards", "Cards"], ["list", "Table"]].map(([key, label]) => <button type="button" key={key} className={"tab-btn " + (view === key ? "active" : "")} aria-pressed={view === key} onClick={() => setView(key)}>{label}</button>)}</div><Btn disabled={loading || !filtered.length} onClick={exportRows}>Export CSV</Btn></div>
           {view === "list" || loading || !visible.length ? <DataTable columns={columns} rows={visible} loading={loading} emptyTitle={"No matching " + cfg.title.toLowerCase()} emptyDescription="Clear filters or create a record."/> :
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 255px), 1fr))", gap: 12 }}>{visible.map((row) => <article key={getRecordId(row)} style={{ ...PANEL, display: "grid", gap: 12 }}>
-              <div style={{ display: "flex", alignItems: "start", justifyContent: "space-between", gap: 8 }}><div style={{ ...WRAP }}><span style={{ ...MUTED, textTransform: "capitalize" }}>{cfg.unit}</span><h3 style={{ margin: "4px 0" }}>{row[cfg.key]}</h3></div><StatusBadge status={row.status}/></div>
+              <div style={{ display: "flex", alignItems: "start", justifyContent: "space-between", gap: 8 }}><div style={{ ...WRAP }}><span style={{ ...MUTED, textTransform: "capitalize" }}>{cfg.unit}</span><h3 style={{ margin: "4px 0" }}>{row[cfg.key]} {row.public_code}</h3></div><StatusBadge status={row.status}/></div>
               {kind === "designation" && <span style={{ ...MUTED, ...WRAP }}>Department: {departmentLabel(row.department_id)}</span>}
               {kind === "branch" && <span style={{ ...MUTED, ...WRAP }}>{locationLabel(row)}</span>}
               {(row.description || row.address) && <p style={{ ...MUTED, ...WRAP, margin: 0, display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2, overflow: "hidden" }}>{row.description || row.address}</p>}
@@ -324,7 +324,7 @@ export default function OrganizationDirectory({ kind, onNotify }) {
       footer={<><Btn disabled={busy} onClick={close}>{dialog.type === "details" ? "Close" : "Cancel"}</Btn>{dialog.type !== "details" && <button type="submit" form="directory-form" className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : "Save"}</button>}</>}>
       <ErrorMessage message={error}/>
       {dialog.type === "details" ? <div style={{ display: "grid", gap: 14 }}>
-        <section style={PANEL}><StatusBadge status={dialog.row.status}/><h3 style={WRAP}>{dialog.row[cfg.key]}</h3><div style={GRID}>{cfg.fields.filter(([key]) => key !== cfg.key).map(([key, label]) => <div key={key} style={WRAP}><span style={MUTED}>{label}</span><p style={{ whiteSpace: "pre-wrap" }}>{key === "department_id" ? departmentLabel(dialog.row[key]) : dialog.row[key] || "—"}</p></div>)}</div></section>
+        <section style={PANEL}><StatusBadge status={dialog.row.status}/><h3 style={WRAP}>{dialog.row[cfg.key]} {dialog.row.public_code}</h3><div style={GRID}>{cfg.fields.filter(([key]) => key !== cfg.key).map(([key, label]) => <div key={key} style={WRAP}><span style={MUTED}>{label}</span><p style={{ whiteSpace: "pre-wrap" }}>{key === "department_id" ? departmentLabel(dialog.row[key]) : dialog.row[key] || "—"}</p></div>)}</div></section>
         <div style={GRID}><Tile label={scoped ? "Visible staff records" : "Staff records"} value={availableEmployees ? counts(dialog.row).total : "—"}/><Tile label="Active staff" value={availableEmployees ? counts(dialog.row).active : "—"} tone="green"/></div>
         {kind === "department" && <section style={PANEL}><h3>Linked designations</h3>{errors.designations ? <p style={MUTED}>Designation data unavailable.</p> : linkedDesignations(getRecordId(dialog.row)).length ? <div style={{ display: "grid", gap: 6, maxHeight: 180, overflowY: "auto" }}>{linkedDesignations(getRecordId(dialog.row)).map((row) => <div key={getRecordId(row)} style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span style={WRAP}>{row.designation_name}</span><StatusBadge status={row.status}/></div>)}</div> : <p style={MUTED}>No linked designations.</p>}</section>}
         <h3>Assigned employees</h3>{availableEmployees ? <><DataTable rows={matches.slice((currentMemberPage - 1) * PAGE_SIZE, currentMemberPage * PAGE_SIZE)} columns={[{ key: "employee_code", label: "Code" }, { key: "name", label: "Employee", render: employeeName }, { key: "status", label: "Status", render: (row) => <StatusBadge status={row.status}/> }]} emptyTitle="No assigned employees"/><Pagination page={currentMemberPage} pageSize={PAGE_SIZE} total={matches.length} onPageChange={setMemberPage}/></> : <p style={MUTED}>Employee data unavailable.</p>}

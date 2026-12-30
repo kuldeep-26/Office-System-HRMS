@@ -1,3 +1,4 @@
+from app.core.public_codes import assign_code
 
 from datetime import datetime, timezone
 
@@ -34,6 +35,7 @@ class LeaveTypeRepository:
         data["created_at"] = now
         data["updated_at"] = now
 
+        await assign_code(self.collection, data)
         result = await self.collection.insert_one(data)
 
         return await self.get_by_id(

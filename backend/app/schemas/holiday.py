@@ -6,6 +6,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class HolidayCreate(BaseModel):
+    kind: Literal["company", "national", "regional"] = "company"
+    branch_ids: list[str] = Field(default_factory=list, max_length=500)
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(min_length=2, max_length=100)
@@ -33,6 +35,8 @@ class HolidayCreate(BaseModel):
 
 
 class HolidayUpdate(BaseModel):
+    kind: Literal["company", "national", "regional"] = "company"
+    branch_ids: list[str] = Field(default_factory=list, max_length=500)
     model_config = ConfigDict(extra="forbid")
 
     name: str | None = Field(default=None, min_length=2, max_length=100)
@@ -67,6 +71,8 @@ class HolidayStatusUpdate(BaseModel):
 
 
 class HolidayResponse(BaseModel):
+    kind: Literal["company", "national", "regional"] = "company"
+    branch_ids: list[str] = Field(default_factory=list, max_length=500)
     id: str
     organization_id: str
     name: str

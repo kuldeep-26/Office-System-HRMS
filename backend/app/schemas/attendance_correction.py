@@ -2,6 +2,7 @@
 from datetime import date, datetime
 from typing import Literal
 
+import re
 from bson import ObjectId
 from pydantic import (
     BaseModel,
@@ -56,7 +57,7 @@ class AttendanceCorrectionCreate(BaseModel):
 
         value = value.strip()
 
-        if not ObjectId.is_valid(value):
+        if not ObjectId.is_valid(value) and not re.fullmatch(r"ATT_[0-9]{3,19}", value, re.I):
             raise ValueError("Invalid attendance event ID")
 
         return value
@@ -142,6 +143,7 @@ class AttendanceCorrectionReview(BaseModel):
 
 
 class AttendanceCorrectionResponse(BaseModel):
+    public_code: str | None = None
     """
     Response schema for an attendance correction request.
     """

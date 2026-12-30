@@ -1,0 +1,26 @@
+.ar-root{display:grid;gap:18px;grid-template-columns:minmax(0,1fr);color:var(--text)}
+.ar-root h1,.ar-root p{margin:0}
+.ar-root h1{font-size:28px;letter-spacing:-.035em}
+.ar-root p,.ar-root small,.ar-root span{font-size:13px;color:var(--text-muted);line-height:1.6}
+.ar-root small{display:block}
+.ar-root .ar-panel{min-width:0;background:var(--surface);border:1px solid var(--border);border-radius:15px;padding:18px}
+.ar-root section.ar-panel,.ar-root details form{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.ar-root details form{padding-top:16px}
+.ar-root summary{font-weight:650;cursor:pointer}
+.ar-root .ar-line,.ar-root .ar-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.ar-root .ar-tools{align-items:end;justify-content:flex-start}
+.ar-root label{display:grid;font-size:13px;gap:6px;min-width:0}
+.ar-root .ar-check{display:flex;align-items:center}
+.ar-root button,.ar-root select,.ar-root input:not([type=checkbox]){padding:10px 13px;border:1px solid var(--border);border-radius:9px;background:var(--surface-alt);color:var(--text);font:inherit;font-size:14px;max-width:100%;min-width:0}
+.ar-root button{cursor:pointer;font-weight:600}
+.ar-root button:disabled{opacity:.48;cursor:default}
+.ar-root button:enabled:hover{border-color:var(--accent)}
+.ar-root button.ar-main{background:var(--accent);color:white}
+.ar-root .ar-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:12px}
+.ar-root .ar-metrics strong{display:block;font-size:25px;font-variant-numeric:tabular-nums}
+.ar-root .ar-scroll{overflow-x:auto}
+.ar-root table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}
+.ar-root th,.ar-root td{padding:12px 9px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+.ar-root th{font-size:12px;color:var(--text-muted);background:var(--surface-alt)}
+.ar-root [role=alert],.ar-root [role=status]{padding:12px;background:var(--red-bg);color:var(--red);border-radius:8px}
+.ar-root [role=status]{background:var(--green-bg);color:var(--green)}

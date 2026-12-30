@@ -100,6 +100,7 @@ class OrganizationAdminService:
         # 9. Return safe response
         return {
             "id": str(user["_id"]),
+            "public_code": user.get("public_code"),
             "organization_id": str(user["organization_id"]),
             "full_name": user["full_name"],
             "email": user["email"],

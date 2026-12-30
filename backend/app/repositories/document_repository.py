@@ -1,3 +1,4 @@
+from app.core.public_codes import assign_code
 
 from datetime import datetime, timezone
 
@@ -17,6 +18,7 @@ class DocumentRepository:
         document_data["created_at"] = now
         document_data["updated_at"] = now
 
+        await assign_code(self.collection, document_data)
         result = await self.collection.insert_one(document_data)
 
         return await self.get_by_id(

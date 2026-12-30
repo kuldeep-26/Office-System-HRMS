@@ -31,7 +31,7 @@ function dateLabel(value) {
   const date = new Date(day + "T00:00:00Z");
   return Number.isFinite(date.getTime()) ? date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : day;
 }
-function periodLabel(run) { return dateLabel(run.period_start) + " – " + dateLabel(run.period_end); }
+function periodLabel(run) { return (run.public_code ? run.public_code + " · " : "") + dateLabel(run.period_start) + " – " + dateLabel(run.period_end); }
 function nameOf(employee, fallback) {
   return [employee?.full_name, employee?.employee_code].filter(Boolean).join(" · ") || fallback || "Unknown employee";
 }
@@ -335,7 +335,7 @@ export default function Payroll({ onNotify }) {
     if ((tab === "reports" || tab === "my") && row.status !== "approved") return false;
     if (status !== "all" && row.status !== status) return false;
     if (month) { const bounds = monthPeriod(month); if (row.period_start > bounds.period_end || row.period_end < bounds.period_start) return false; }
-    return [row.period_start, row.period_end, row.status, getRecordId(row)].some((value) => String(value || "").toLowerCase().includes(q));
+    return [row.public_code, row.period_start, row.period_end, row.status, getRecordId(row)].some((value) => String(value || "").toLowerCase().includes(q));
   });
   const actualPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)));
   const visible = filtered.slice((actualPage - 1) * PAGE_SIZE, actualPage * PAGE_SIZE);

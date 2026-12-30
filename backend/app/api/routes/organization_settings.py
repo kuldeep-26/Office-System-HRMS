@@ -93,6 +93,7 @@ async def settings_response(db, org):
             "id": str(org["_id"]),
             "name": org["name"],
             "slug": org["slug"],
+            "organization_code": org.get("organization_code"),
             "timezone": org.get("timezone", ""),
             "currency": org.get("currency", ""),
             "working_days": org.get("working_days", []),

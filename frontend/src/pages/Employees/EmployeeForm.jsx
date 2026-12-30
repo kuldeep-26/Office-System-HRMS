@@ -268,29 +268,9 @@ function EmployeeForm({
     const next = {};
 
     const name = form.full_name.trim();
-    const code = form.employee_code.trim();
-
     if (name.length < 2 || name.length > 100) {
       next.full_name =
         "Full name must be between 2 and 100 characters.";
-    }
-
-    if (code.length < 2 || code.length > 30) {
-      next.employee_code =
-        "Employee code must be between 2 and 30 characters.";
-    }
-
-    const duplicateEmployee = employees.some(
-      (item) =>
-        getRecordId(item) !== currentId &&
-        String(item.employee_code || "")
-          .trim()
-          .toLowerCase() === code.toLowerCase(),
-    );
-
-    if (code && duplicateEmployee) {
-      next.employee_code =
-        "This employee code is already in use.";
     }
 
     if (form.date_of_birth) {
@@ -362,7 +342,6 @@ function EmployeeForm({
 
     const payload = {
       full_name: form.full_name.trim(),
-      employee_code: form.employee_code.trim(),
 
       department_id:
         form.department_id || null,
@@ -587,20 +566,10 @@ function EmployeeForm({
           disabled={isSubmitting}
         />
 
-        <FormField
-          id="emp-code"
-          label="Employee code"
-          value={form.employee_code}
-          onChange={(value) =>
-            handleChange("employee_code", value)
-          }
-          error={errors.employee_code}
-          placeholder="e.g. EMP001"
-          minLength={2}
-          maxLength={30}
-          required
-          disabled={isSubmitting}
-        />
+        <div>
+          <strong>Employee code</strong>
+          <p>{isEdit ? form.employee_code : "Assigned automatically when saved"}</p>
+        </div>
 
         <FormField
           id="emp-dob"

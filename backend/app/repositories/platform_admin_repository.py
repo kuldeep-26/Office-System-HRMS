@@ -1,3 +1,4 @@
+from app.core.public_codes import assign_code
 from datetime import datetime, timezone
 from bson import ObjectId
 
@@ -28,6 +29,7 @@ class PlatformAdminRepository:
         admin_data.setdefault("updated_at", now)
         admin_data.setdefault("status", "active")
 
+        await assign_code(self.collection, admin_data)
         result = await self.collection.insert_one(
             admin_data
         )

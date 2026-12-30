@@ -203,7 +203,18 @@ async def initialize_database(db):
 
     print("Initializing Office System HRMS database...")
 
+    from app.core.public_codes import setup_indexes
     await create_database_indexes(db)
+    await setup_indexes(db)
+    await db.payroll_runs.create_index(
+        [("organization_id", 1), ("attendance_ot_keys", 1)],
+        unique=True, name="unique_attendance_ot",
+        partialFilterExpression={"attendance_ot_keys.0": {"$exists": True}},
+    )
+    await db.shifts.create_index(
+        [("organization_id", 1), ("name_key", 1)],
+        unique=True, name="shift_name_per_organization",
+    )
 
     await seed_system_permissions(db)
 

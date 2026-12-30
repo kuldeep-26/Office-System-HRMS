@@ -28,6 +28,7 @@ class PayrollRunStatusUpdate(BaseModel):
 
 
 class PayrollRunResponse(BaseModel):
+    public_code: str | None = None
     model_config = ConfigDict(extra="forbid")
 
     id: str

@@ -67,6 +67,7 @@ class OrganizationCreate(BaseModel):
 
 
 class OrganizationResponse(BaseModel):
+    organization_code: str | None = None
     id: str
     name: str
     slug: str

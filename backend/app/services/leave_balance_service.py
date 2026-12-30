@@ -1,5 +1,6 @@
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 from decimal import Decimal
 
 from bson import ObjectId
@@ -377,7 +378,7 @@ class LeaveBalanceService:
         year
     ):
 
-        await self._validate_organization(organization_id)
+        org = await self._validate_organization(organization_id)
 
         if not 2000 <= year <= 2100:
             raise ValueError("Invalid leave year")
@@ -431,7 +432,7 @@ class LeaveBalanceService:
                 "requirement for this leave policy"
             )
 
-        today = datetime.now(timezone.utc).date()
+        today = datetime.now(ZoneInfo(org.get("timezone") or "UTC")).date()
 
         accrued = self._calculate_initial_accrual(
             policy,

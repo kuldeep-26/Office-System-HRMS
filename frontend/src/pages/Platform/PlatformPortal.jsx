@@ -66,8 +66,8 @@ function AdminPanel({ org, busy, run, reload, onClose, notify }) {
 
   return <section className="pp-panel">
     <div className="pp-panel-head"><div><h2>{org.name}</h2><p className="pp-muted">Organization administrators · <Status value={org.status} /></p></div><button onClick={onClose} disabled={busy}>Close</button></div>
-    <div className="pp-org-id"><span>Organization login ID</span><code>{org.id}</code><button onClick={async () => {
-      try { await navigator.clipboard.writeText(org.id); notify("Organization ID copied."); }
+    <div className="pp-org-id"><span>Organization login ID</span><code>{org.organization_code || org.id}</code><button onClick={async () => {
+      try { await navigator.clipboard.writeText(org.organization_code || org.id); notify("Organization ID copied."); }
       catch { notify("Copy unavailable. Select and copy the displayed ID."); }
     }}>Copy ID</button></div>
     <div className="pp-panel-head"><h3>Administrator accounts</h3><button className="pp-primary" disabled={busy || org.status !== "active" || creating} onClick={() => setCreating(true)}>+ Add admin</button></div>
@@ -77,7 +77,7 @@ function AdminPanel({ org, busy, run, reload, onClose, notify }) {
     {error ? <p role="alert" className="pp-error">{error}</p> : admins === null ? <p>Loading administrators…</p> : admins.length === 0 ? <p className="pp-empty">No organization administrators yet.</p> :
       <div className="pp-table-wrap"><table><thead><tr><th>Name / email</th><th>User ID</th><th>Status</th><th>Action</th></tr></thead><tbody>
         {admins.map((admin) => <tr key={admin.id}>
-          <td><strong>{admin.full_name}</strong><small>{admin.email}</small></td><td><code>{admin.id}</code></td><td><Status value={admin.status} /></td>
+          <td><strong>{admin.full_name}</strong><small>{admin.email}</small></td><td><code>{admin.public_code || admin.id}</code></td><td><Status value={admin.status} /></td>
           <td><button disabled={busy || admin.role_ids.length !== 1} onClick={() => {
             const next = admin.status === "active" ? "inactive" : "active";
             if (window.confirm(`${next === "inactive" ? "Disable" : "Enable"} ${admin.email}?`)) run(() => platformApi.adminStatus(org.id, admin.id, next), "Administrator status updated.");
@@ -222,7 +222,7 @@ export default function PlatformPortal() {
           </form>
           {!result ? <p className="pp-empty">Loading organizations…</p> : result.items.length === 0 ? <p className="pp-empty">No organizations match your search.</p> :
           <div className="pp-table-wrap"><table><thead><tr><th>Company</th><th>Organization ID</th><th>Status</th><th>Currency</th><th>Actions</th></tr></thead><tbody>
-            {result.items.map((org) => <tr key={org.id}><td><strong>{org.name}</strong><small>{org.slug} · {org.timezone}</small></td><td><code>{org.id}</code></td><td><Status value={org.status} /></td><td>{org.currency}</td>
+            {result.items.map((org) => <tr key={org.id}><td><strong>{org.name}</strong><small>{org.slug} · {org.timezone}</small></td><td><code>{org.organization_code || org.id}</code></td><td><Status value={org.status} /></td><td>{org.currency}</td>
               <td><div className="pp-actions"><button disabled={busy} onClick={() => { setSelected(org); setEditor(null); }}>Admins</button><button disabled={busy} onClick={() => { setEditor({ mode: "edit", org }); setSelected(null); }}>Edit</button><button disabled={busy} className={org.status === "active" ? "pp-danger" : ""} onClick={() => {
                 const next = org.status === "active" ? "inactive" : "active";
                 if (window.confirm(next === "inactive" ? `Suspend ${org.name}? Organization users will lose access to protected APIs.` : `Reactivate ${org.name}?`)) run(async () => {

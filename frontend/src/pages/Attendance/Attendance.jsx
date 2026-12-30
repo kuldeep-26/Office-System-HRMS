@@ -357,6 +357,7 @@ function Details({ row, employeeMap, close, correction = false }) {
   if (!row) return null;
   const values = correction ? [
     ["Employee", employeeLabel(employeeMap.get(row.employee_id), row.employee_id)],
+    ["Correction ID", row.public_code || row.id],
     ["Correction type", row.correction_type?.replaceAll("_", " ")],
     ["Attendance date", row.attendance_date], ["Proposed time (IST)", dateTime(row.proposed_event_time)],
     ["Status", <StatusBadge status={row.status} />],
@@ -367,7 +368,15 @@ function Details({ row, employeeMap, close, correction = false }) {
     ["Employee", employeeLabel(employeeMap.get(row.employee_id), row.employee_id)],
     ["Event type", <StatusBadge status={row.event_type} />],
     ["Event time (IST)", dateTime(row.event_time)], ["Source", row.source],
-    ["Event ID", row.id], ["Session ID", row.session_id],
+    ["Shift", row.shift ? [row.shift.code, row.shift.name].join(" · ") : "No shift recorded"],
+    ...(row.shift ? [
+      ["Shift date", row.shift.work_date],
+      ["Planned hours", row.shift.start.slice(11, 16) + " – " + row.shift.end.slice(11, 16) +
+        (row.shift.start.slice(0, 10) === row.shift.end.slice(0, 10) ? "" : " (+1 day)") +
+        " · " + row.shift.timezone],
+      ["Assigned by", row.shift.source],
+    ] : []),
+    ["Event ID", row.public_code || row.id], ["Session ID", row.session_id],
   ];
   return <Modal isOpen title={correction ? "Correction details" : "Attendance event details"} onClose={close}
     footer={<button type="button" className="btn btn-secondary" onClick={close}>Close</button>}>
@@ -504,7 +513,7 @@ export default function Attendance({ onNotify, onAttendanceChanged }) {
     if (form.reason.trim().length < 10) {
       setFormError("Enter a reason of at least 10 characters."); return;
     }
-    if (needsOriginal && !/^[0-9a-f]{24}$/i.test(form.original_event_id.trim())) {
+    if (needsOriginal && !/^(?:[0-9a-f]{24}|ATT_[0-9]{3,19})$/i.test(form.original_event_id.trim())) {
       setFormError("Select or enter a valid original attendance event ID."); return;
     }
     // The form explicitly asks for IST. The server validates against the organization's timezone.
@@ -667,7 +676,7 @@ export default function Attendance({ onNotify, onAttendanceChanged }) {
                 onChange={(event) => setCorrectionForm((current) => ({ ...current, proposed_event_time: event.target.value }))} /></div>
             {correctionForm.correction_type.startsWith("adjust_") &&
               <div className="form-field"><label htmlFor="corr-original">Original event ID</label>
-                <input id="corr-original" type="text" required minLength={24} maxLength={24} disabled={Boolean(busy)}
+                <input id="corr-original" type="text" required minLength={7} maxLength={24} disabled={Boolean(busy)}
                   placeholder="Copy event ID from My history → View" value={correctionForm.original_event_id}
                   onChange={(event) => setCorrectionForm((current) => ({ ...current, original_event_id: event.target.value }))} /></div>}
             <div className="form-field full-width"><label htmlFor="corr-reason">Reason (10–500 characters)</label>

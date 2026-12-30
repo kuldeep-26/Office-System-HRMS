@@ -239,7 +239,7 @@ function RequestDetails({ row, employees, types, onClose }) {
         ["Start date", dateLabel(row.start_date)], ["End date", dateLabel(row.end_date)],
         ["Days (server)", row.total_days], ["Status", <StatusBadge status={row.status} />],
         ["Request reason", row.reason], ["Review comment", row.review_comment],
-        ["Request ID", getRecordId(row)],
+        ["Request ID", row.public_code || getRecordId(row)],
       ].map(([label, value]) => <div className={`detail-item ${label.includes("reason") || label.includes("comment") || label.includes("ID") ? "full-width" : ""}`} key={label}>
         <span className="detail-label">{label}</span><span className="detail-value" style={WRAP}>{value ?? "—"}</span>
       </div>)}

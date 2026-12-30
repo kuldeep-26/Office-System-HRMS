@@ -11,7 +11,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import PasswordPanel from "../../components/PasswordPanel";
 import { useAuth } from "../../context/AuthContext";
 
-const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/;
+const OBJECT_ID_REGEX = /^(?:[0-9a-f]{24}|ORG_[0-9]{3,19})$/i;
 
 export default function LoginScreen() {
   const { colors } = useTheme();
@@ -31,11 +31,11 @@ export default function LoginScreen() {
     const trimmedEmail = email.trim();
 
     if (!OBJECT_ID_REGEX.test(trimmedOrg)) {
-      setValidationError("Organization ID must be a valid 24-character ID.");
+      setValidationError("Enter the organization code or existing ID.");
       return;
     }
-    if (!trimmedEmail || !trimmedEmail.includes("@")) {
-      setValidationError("Please enter a valid work email address.");
+    if (!trimmedEmail || (!trimmedEmail.includes("@") && !/^EMP_?[0-9]{1,25}$/i.test(trimmedEmail))) {
+      setValidationError("Enter your work email or employee code.");
       return;
     }
     if (!password) {
@@ -98,22 +98,22 @@ export default function LoginScreen() {
               }}
               autoCapitalize="none"
               autoCorrect={false}
-              placeholder="24-character organization ID"
+              placeholder="ORG_001 or existing ID"
               style={styles.input}
             />
 
             <TextInput
-              label="Work Email"
+              label="Email or employee code"
               mode="outlined"
               value={email}
               onChangeText={(text) => {
                 setEmail(text);
                 setValidationError("");
               }}
-              keyboardType="email-address"
+              keyboardType="default"
               autoCapitalize="none"
               autoComplete="email"
-              placeholder="employee@company.com"
+              placeholder="employee@company.com or EMP_001"
               style={styles.input}
             />
 

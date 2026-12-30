@@ -35,6 +35,8 @@ class HolidayService:
         return {
             "id": str(holiday["_id"]),
             "organization_id": str(holiday["organization_id"]),
+            "kind": holiday.get("kind", "company"),
+            "branch_ids": holiday.get("branch_ids", []),
             "name": holiday["name"],
             "holiday_date": date.fromisoformat(
                 holiday["holiday_date"]
@@ -45,6 +47,21 @@ class HolidayService:
             "updated_at": holiday["updated_at"].isoformat()
         }
 
+    async def scope(self, org, data):
+        ids = data.get("branch_ids", [])
+        if data.get("kind") != "regional":
+            if ids:
+                raise ValueError("Only regional holidays can select branches")
+            return
+        if not ids or not all(ObjectId.is_valid(i) for i in ids):
+            raise ValueError("Choose active branches")
+        keys = [ObjectId(i) for i in ids]
+        count = await self.db.branches.count_documents({
+            "organization_id": ObjectId(org), "_id": {"$in": keys}, "status": "active"})
+        if count != len(ids):
+            raise ValueError("Invalid or duplicate branch")
+        data["branch_ids"] = list(map(str, keys))
+
     # CREATE HOLIDAY
     async def create_holiday(
         self,
@@ -53,6 +70,7 @@ class HolidayService:
     ):
         await self._validate_organization(organization_id)
 
+        await self.scope(organization_id, holiday_data)
         holiday_date = holiday_data["holiday_date"]
 
         if isinstance(holiday_date, str):
@@ -143,6 +161,9 @@ class HolidayService:
         if not existing:
             raise ValueError("Holiday not found")
 
+        merged = {**existing, **update_data}
+        await self.scope(organization_id, merged)
+        update_data["branch_ids"] = merged.get("branch_ids", [])
         if "holiday_date" in update_data:
             new_date = update_data["holiday_date"]
 

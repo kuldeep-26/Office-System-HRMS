@@ -2,6 +2,8 @@ from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 from uuid import uuid4
 import logging
+from bson import ObjectId
+from app.services.shift_service import attendance_shift
 
 from pymongo.errors import DuplicateKeyError
 
@@ -117,7 +119,12 @@ class AttendanceService:
                     "You already have an open attendance session"
                 )
 
+            shift = await attendance_shift(
+                self.repository.collection.database, ObjectId(organization_id),
+                ObjectId(employee_id), event_time, session,
+            )
             attendance_data = {
+                "shift": shift,
                 "organization_id": organization_id,
                 "employee_id": employee_id,
                 "session_id": session_id,
@@ -218,6 +225,7 @@ class AttendanceService:
                     "organization_id": organization_id,
                     "employee_id": employee_id,
                     "session_id": open_session["session_id"],
+                    "shift": open_session.get("shift"),
                     "event_type": "check_out",
                     "event_time": datetime.now(timezone.utc),
                     "source": source,

@@ -46,8 +46,8 @@ export default function PasswordCenter({ user, organizationId = "", email = "", 
     if (["reset", "change"].includes(mode) && (next.length < 15 || next.length > 128 || next !== confirm)) {
       setError("Use 15–128 characters and enter the same new password twice."); return;
     }
-    if (mode === "forgot" && scope === "organization" && !ID.test(org.trim())) {
-      setError("Enter your 24-character organization ID."); return;
+    if (mode === "forgot" && scope === "organization" && !/^(?:[a-f0-9]{24}|ORG_[0-9]{3,19})$/i.test(org.trim())) {
+      setError("Enter your organization code or ID."); return;
     }
     if (mode === "employee" && (!canAssist || !ID.test(employee?.id || ""))) {
       setError("Select an eligible employee from the results."); return;

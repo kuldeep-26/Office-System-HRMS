@@ -30,7 +30,7 @@ export default function PasswordPanel({ authenticated = false, organizationId = 
 
   async function submit() {
     setError(""); setMessage("");
-    if (mode === "forgot" && (!/^[a-f0-9]{24}$/i.test(org.trim()) || !address.includes("@"))) {
+    if (mode === "forgot" && (!/^(?:[a-f0-9]{24}|ORG_[0-9]{3,19})$/i.test(org.trim()) || !address.includes("@"))) {
       setError("Enter your organization ID and registered email."); return;
     }
     if (mode === "reset" && !/^[a-f0-9]{24}\.[A-Za-z0-9_-]{43}$/.test(token.trim())) {

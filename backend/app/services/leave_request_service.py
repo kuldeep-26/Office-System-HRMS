@@ -1,3 +1,4 @@
+from app.services.calendar_rules import applies
 
 from datetime import date, datetime, timezone
 from decimal import Decimal
@@ -216,6 +217,7 @@ class LeaveRequestService:
         start_date,
         end_date,
         working_days,
+        employee_id,
         session=None,
     ):
         if end_date < start_date:
@@ -261,6 +263,12 @@ class LeaveRequestService:
 
         holidays = await holiday_cursor.to_list(length=None)
 
+        person = await self.db.employees.find_one(
+            {"organization_id": ObjectId(organization_id), "_id": ObjectId(employee_id)},
+            {"branch_id": 1}, **options)
+        if not person:
+            raise ValueError("Employee unavailable")
+        holidays = [h for h in holidays if applies(h, person)]
         holiday_dates = {
             self._parse_date(item["holiday_date"])
             for item in holidays
@@ -513,6 +521,7 @@ class LeaveRequestService:
                 start_date,
                 end_date,
                 organization["working_days"],
+                employee_id,
                 session=session,
             )
 
@@ -638,6 +647,7 @@ class LeaveRequestService:
                 start_date,
                 end_date,
                 organization["working_days"],
+                employee_id,
                 session=session,
             )
 

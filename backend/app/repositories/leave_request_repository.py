@@ -1,3 +1,4 @@
+from app.core.public_codes import assign_code
 
 from datetime import datetime, timezone
 
@@ -42,6 +43,7 @@ class LeaveRequestRepository:
         if session is not None:
             options["session"] = session
 
+        await assign_code(self.collection, data)
         result = await self.collection.insert_one(
             data,
             **options,

@@ -27,7 +27,7 @@ class EmployeeCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     # Existing employee fields
-    employee_code: str = Field(min_length=2, max_length=30)
+    employee_code: str | None = None
     full_name: str | None = Field(
         default=None,
         min_length=2,
@@ -62,12 +62,9 @@ class EmployeeCreate(BaseModel):
     @field_validator("employee_code")
     @classmethod
     def validate_employee_code(cls, value):
-        value = value.strip()
-
-        if not value:
-            raise ValueError("Employee code cannot be empty")
-
-        return value
+        if value and value.strip():
+            raise ValueError("Employee codes are generated automatically. Omit employee_code.")
+        return None
 
     @field_validator(
         "user_id",
@@ -197,6 +194,9 @@ class EmployeeStatusUpdate(BaseModel):
 
 
 class EmployeeResponse(BaseModel):
+    department_code: str | None = None
+    designation_code: str | None = None
+    branch_code: str | None = None
 
     id: str
     organization_id: str

@@ -43,7 +43,7 @@ function filterRows(rows, search, status, type) {
   const q = search.trim().toLowerCase();
   return rows.filter((row) => (status === "all" || (status === "read" ? isRead(row) : !isRead(row))) &&
     (type === "all" || typeKey(row) === type) &&
-    [row.title, row.message, typeKey(row), typeLabel(row), row.related_task_id].some((value) => String(value || "").toLowerCase().includes(q)));
+    [row.public_code, row.title, row.message, typeKey(row), typeLabel(row), row.related_task_id].some((value) => String(value || "").toLowerCase().includes(q)));
 }
 async function readInbox(signal, userId) {
   const map = new Map();
@@ -161,7 +161,7 @@ export default function Notifications({ onNotify }) {
     {!isRead(row) && <Btn primary disabled={disabled} onClick={() => markRead([getRecordId(row)])}>Mark read</Btn>}
   </div>;
   const columns = [
-    { key: "title", label: "Notification", render: (row) => <div style={WRAP}><strong>{row.title || "Notification"}</strong><div style={{ ...MUTED, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{row.message || "—"}</div></div> },
+    { key: "title", label: "Notification", render: (row) => <div style={WRAP}><strong>{row.title || "Notification"} {row.public_code}</strong><div style={{ ...MUTED, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{row.message || "—"}</div></div> },
     { key: "type", label: "Type", render: typeLabel },
     { key: "status", label: "Status", render: (row) => <StatusBadge status={isRead(row) ? "read" : "unread"}/> },
     { key: "received", label: "Received", render: (row) => dateLabel(row.created_at) },
@@ -200,7 +200,7 @@ export default function Notifications({ onNotify }) {
         {view === "list" || !visible.length ? <DataTable columns={columns} rows={visible} loading={loading && !snapshot} emptyTitle="No matching notifications" emptyDescription="You are all caught up, or try clearing the filters."/> : <div style={{ display: "grid", gap: 10 }}>
           {visible.map((row) => <article key={getRecordId(row)} style={{ ...PANEL, background: !isRead(row) ? "var(--surface-alt)" : "var(--surface)", borderLeft: "3px solid " + (!isRead(row) ? "var(--accent)" : "var(--border)"), display: "flex", alignItems: "start", flexWrap: "wrap", gap: 14 }}>
             <div aria-hidden="true" style={{ padding: 10, borderRadius: 10, background: "var(--accent-soft)", color: "var(--accent-text)", fontWeight: 700, fontSize: 11 }}>{typeKey(row).startsWith("task_") ? "TASK" : "ALERT"}</div>
-            <div style={{ flex: "1 1 210px", ...WRAP }}><div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}><strong>{row.title || "Notification"}</strong><StatusBadge status={isRead(row) ? "read" : "unread"}/></div><p style={{ ...WRAP, margin: "6px 0", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2, overflow: "hidden" }}>{row.message || "—"}</p><span style={MUTED}>{typeLabel(row)} · {ageLabel(row.created_at)}</span></div>
+            <div style={{ flex: "1 1 210px", ...WRAP }}><div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}><strong>{row.title || "Notification"} {row.public_code}</strong><StatusBadge status={isRead(row) ? "read" : "unread"}/></div><p style={{ ...WRAP, margin: "6px 0", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2, overflow: "hidden" }}>{row.message || "—"}</p><span style={MUTED}>{typeLabel(row)} · {ageLabel(row.created_at)}</span></div>
             {controls(row)}
           </article>)}
         </div>}

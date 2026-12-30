@@ -74,13 +74,14 @@ async def list_my_payslips(
         "employee_results.employee_id": str(employee_id),
     }
     cursor = db.payroll_runs.find(criteria, {
-        "_id": 1, "period_start": 1, "period_end": 1,
+        "_id": 1, "public_code": 1, "period_start": 1, "period_end": 1,
     }).sort([("period_end", -1), ("_id", -1)]).skip(skip).limit(limit)
     runs = await cursor.to_list(length=limit)
     return {
         "items": [
             {
                 "payroll_run_id": str(run["_id"]),
+                "public_code": run.get("public_code"),
                 "period_start": run["period_start"],
                 "period_end": run["period_end"],
             }
@@ -167,7 +168,18 @@ async def get_my_payslip(
     payroll_run_id: str,
     current_user=Depends(get_current_organization_user),
     service: PayrollService = Depends(get_payroll_service),
+    db=Depends(get_database),
 ):
+    if payroll_run_id.upper().startswith("PAY_") and current_user.get("employee_id"):
+        run = await db.payroll_runs.find_one({
+            "organization_id": ObjectId(current_user["organization_id"]),
+            "public_code": payroll_run_id.upper(),
+            "status": "approved",
+            "employee_results.employee_id": str(current_user["employee_id"]),
+        }, {"_id": 1})
+        if not run:
+            raise HTTPException(404, "Payslip unavailable")
+        payroll_run_id = str(run["_id"])
     if not ObjectId.is_valid(payroll_run_id):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

@@ -16,6 +16,7 @@ DocumentCategory = Literal[
 
 
 class DocumentResponse(BaseModel):
+    public_code: str | None = None
 
     model_config = ConfigDict(extra="ignore")
 

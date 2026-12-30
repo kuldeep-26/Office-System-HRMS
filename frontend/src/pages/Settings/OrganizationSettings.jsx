@@ -180,7 +180,7 @@ export default function OrganizationSettings({ onNavigate }) {
               <dl className="os-details">
                 {[
                   ["Organization", data.organization.name],
-                  ["Organization ID", data.organization.id],
+                  ["Organization ID", data.organization.organization_code || data.organization.id],
                   ["Slug", data.organization.slug],
                   ["Timezone", data.organization.timezone],
                   ["Currency", data.organization.currency],

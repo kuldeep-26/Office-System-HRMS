@@ -160,7 +160,7 @@ function Board({ rows, projectName, nameOf, canManage, busy, onDetails, onEdit, 
           {tasks.slice(0, limit).map((row) => <article key={getRecordId(row)} draggable={canMove(row) && nextTaskStatuses(row.status).length > 0 && !busy}
             onDragStart={(event) => { if (!canMove(row) || busy) { event.preventDefault(); return; } event.dataTransfer.setData("text/plain", getRecordId(row)); event.dataTransfer.effectAllowed = "move"; setDragged(getRecordId(row)); }}
             onDragEnd={() => { setDragged(""); setOver(""); }} style={{ display: "grid", gap: 10, border: "1px solid var(--border)", background: "var(--surface)", borderRadius: 10, padding: 12, opacity: dragged === getRecordId(row) ? 0.55 : 1, ...WRAP }}>
-              <div><span style={MUTED}>{projectName(row.project_id)}</span><h4 style={{ margin: "5px 0", ...WRAP }}>{row.title}</h4></div>
+              <div><span style={MUTED}>{projectName(row.project_id)}</span><h4 style={{ margin: "5px 0", ...WRAP }}>{row.title} {row.public_code}</h4></div>
               <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}><StatusBadge status={row.priority}/>{overdue(row) && <span style={{ fontSize: 11, color: "var(--red)" }}>Overdue</span>}</div>
               <div style={{ ...MUTED, display: "grid", gap: 5 }}><span>{nameOf(row.assignee_id)}</span><span>{dueText(row)}</span></div>
               <div className="table-actions"><button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => onDetails(row)}>Details</button>{canManage && <button type="button" className="btn btn-secondary btn-sm" disabled={busy || !canEdit(row)} onClick={() => onEdit(row)}>Edit</button>}</div>
@@ -241,7 +241,7 @@ export default function Tasks({ onNotify, onTasksChanged }) {
     (project === "all" || row.project_id === project) && (assignee === "all" || row.assignee_id === assignee) &&
     (priority === "all" || row.priority === priority) && (status === "all" || row.status === status) &&
     (deadline === "all" || (deadline === "late" ? overdue(row) : deadline === "today" ? isOpen(row) && day(row.due_date) === today() : isOpen(row) && day(row.due_date) > today())) &&
-    [row.title, row.description, nameOf(row.assignee_id), projectName(row.project_id)].some((value) => String(value || "").toLowerCase().includes(q)));
+    [row.public_code, row.title, row.description, nameOf(row.assignee_id), projectName(row.project_id)].some((value) => String(value || "").toLowerCase().includes(q)));
   if (sort === "due") filtered.sort((a, b) => (day(a.due_date) || "9999").localeCompare(day(b.due_date) || "9999"));
   if (sort === "priority") filtered.sort((a, b) => (RANK[a.priority] ?? 4) - (RANK[b.priority] ?? 4) || day(a.due_date).localeCompare(day(b.due_date)));
   if (sort === "name") filtered.sort((a, b) => a.title.localeCompare(b.title));
@@ -253,7 +253,7 @@ export default function Tasks({ onNotify, onTasksChanged }) {
     {canMove(row) && nextTaskStatuses(row.status).length > 0 && button("Move", () => open("status", row, nextTaskStatuses(row.status)[0]), true)}
   </div>;
   const columns = [
-    { key: "title", label: "Task", render: (row) => <strong style={WRAP}>{row.title}</strong> },
+    { key: "title", label: "Task", render: (row) => <strong style={WRAP}>{row.title} {row.public_code}</strong> },
     { key: "project", label: "Project", render: (row) => projectName(row.project_id) },
     { key: "assignee", label: "Assignee", render: (row) => nameOf(row.assignee_id) },
     { key: "priority", label: "Priority", render: (row) => <StatusBadge status={row.priority}/> },
@@ -304,14 +304,14 @@ export default function Tasks({ onNotify, onTasksChanged }) {
       footer={<>{button(dialog.kind === "details" ? "Close" : "Cancel", close)}{dialog.kind !== "details" && <button type="submit" form="task-form" className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : dialog.kind === "status" ? "Update status" : "Save task"}</button>}</>}>
       <ErrorMessage message={error}/>
       {dialog.kind === "details" ? <div style={{ display: "grid", gap: 14 }}>
-        <section style={PANEL}><div className="table-actions"><StatusBadge status={dialog.row.status}/><StatusBadge status={dialog.row.priority}/></div><h3 style={WRAP}>{dialog.row.title}</h3><p style={{ ...WRAP, whiteSpace: "pre-wrap" }}>{dialog.row.description || "No description"}</p>
+        <section style={PANEL}><div className="table-actions"><StatusBadge status={dialog.row.status}/><StatusBadge status={dialog.row.priority}/></div><h3 style={WRAP}>{dialog.row.title} {dialog.row.public_code}</h3><p style={{ ...WRAP, whiteSpace: "pre-wrap" }}>{dialog.row.description || "No description"}</p>
           <div style={GRID}><div><span style={MUTED}>Project</span><p style={WRAP}>{projectName(dialog.row.project_id)}</p></div><div><span style={MUTED}>Assignee</span><p style={WRAP}>{nameOf(dialog.row.assignee_id)}</p></div><div><span style={MUTED}>Deadline</span><p>{dueText(dialog.row)}</p></div></div>
           {canManage && !canMove(dialog.row) && <p style={MUTED}>This task cannot be modified with your current access or project status.</p>}
         </section>
         <History history={dialog.row.status_history}/>{controls(dialog.row)}
       </div> : <form id="task-form" className="form-grid" onSubmit={submit}><fieldset disabled={busy} style={{ padding: 0, margin: 0, border: 0, minWidth: 0, gridColumn: "1 / -1" }}><div className="form-grid">
         {dialog.kind === "edit" ? <TaskFields form={form} setForm={setForm} projects={data.projects} employees={data.employees} isEdit={Boolean(dialog.row)}/> : <>
-          <div className="full-width" style={PANEL}><h3 style={WRAP}>{dialog.row.title}</h3><StatusBadge status={dialog.row.status}/></div>
+          <div className="full-width" style={PANEL}><h3 style={WRAP}>{dialog.row.title} {dialog.row.public_code}</h3><StatusBadge status={dialog.row.status}/></div>
           <Field label="Move to" wide><select value={form.status} onChange={(e) => setForm({ status: e.target.value, confirmed: false })}>{nextTaskStatuses(dialog.row.status).map((key) => <option key={key} value={key}>{label(key)}</option>)}</select></Field>
           {["completed", "cancelled"].includes(form.status) && <><p className="full-width" style={{ color: "var(--amber)" }}>This is a final task status. The current backend does not allow reopening completed or cancelled tasks.</p><label className="full-width"><input type="checkbox" required checked={form.confirmed} onChange={(e) => setForm({ ...form, confirmed: e.target.checked })}/> Confirm final task status</label></>}
         </>}

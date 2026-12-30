@@ -1,20 +1,58 @@
-# Environment
-.venv/
+# HRMS installation backups
+.hrms-*-backup-*/
+.hrms-*-backup*/
+
+# Phase installation scripts
+/HRMS_*.py
+/HRMS_*.py.txt
+/install_shifts.py
+
+# Environment credentials
 .env
+.env.*
+!.env.example
+!.env.sample
+
+# Python
+.venv/
+venv/
 __pycache__/
 *.py[cod]
-
-# Testing
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 .coverage
 htmlcov/
 
+# Node.js
+node_modules/
+npm-debug.log*
+dist/
+
+# Expo
+.expo/
+.expo-shared/
+*.apk
+*.aab
+
 # IDE
+.idea/
 .vscode/
 
-# Private files
-private_uploads/*
-!private_uploads/.gitkeep
+# Database backups
+*.bson
+*.dump
+*.sqlite3
+backups/
+
+# Uploaded private files
+/backend/uploads/
+/backend/storage/
 
 # Logs
 *.log
+logs/
+
+# Operating system
+.DS_Store
+Thumbs.db

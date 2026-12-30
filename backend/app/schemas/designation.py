@@ -90,6 +90,7 @@ class DesignationStatusUpdate(BaseModel):
 
 
 class DesignationResponse(BaseModel):
+    public_code: str | None = None
 
     id: str
     organization_id: str

@@ -16,6 +16,7 @@ from typing import Literal
 from urllib.parse import urlencode, urlsplit
 
 from bson import ObjectId
+from app.core.public_codes import resolve_org, valid_org
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
@@ -83,7 +84,7 @@ class ForgotRequest(BaseModel):
 
     @model_validator(mode="after")
     def scope_check(self):
-        if self.scope == "organization" and not ObjectId.is_valid(self.organization_id):
+        if self.scope == "organization" and not valid_org(self.organization_id):
             raise ValueError("A valid organization ID is required")
         if self.scope == "platform" and self.organization_id is not None:
             raise ValueError("Organization ID is not used for platform accounts")
@@ -203,7 +204,9 @@ async def recover_account(db, payload, mail):
     try:
         query = {"email": str(payload.email).strip().lower(), "status": "active"}
         if payload.scope == "organization":
-            query["organization_id"] = ObjectId(payload.organization_id)
+            query["organization_id"] = await resolve_org(db, payload.organization_id)
+            if query["organization_id"] is None:
+                return
         else:
             query["role"] = "super_admin"
         account = await scope_collection(db, payload.scope).find_one(query)

@@ -1,3 +1,4 @@
+from app.core.public_codes import assign_code
 from bson import ObjectId
 
 class OrganizationRepository:
@@ -7,6 +8,7 @@ class OrganizationRepository:
 
     async def create(self, organization_data: dict):
 
+        await assign_code(self.collection, organization_data)
         result = await self.collection.insert_one(
             organization_data
         )

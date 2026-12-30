@@ -1,3 +1,4 @@
+from app.core.public_codes import assign_code
 from datetime import datetime, timezone
 from bson import ObjectId
 
@@ -75,6 +76,7 @@ class UserRepository:
         user_data.setdefault("status", "active")
 
         # 5. Insert user
+        await assign_code(self.collection, user_data)
         result = await self.collection.insert_one(user_data)
 
         # 6. Return inserted document

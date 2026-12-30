@@ -3,6 +3,8 @@ from app.core.security import (
     create_access_token
 )
 from bson import ObjectId
+from app.core.public_codes import resolve_org
+import re
 from app.repositories.user_repository import UserRepository
 
 
@@ -34,10 +36,24 @@ class AuthService:
     ) -> dict:
 
         # 1. Find user within the specified organization
-        user = await self.user_repository.get_by_email(
-            organization_id=organization_id,
-            email=email.strip().lower()
-        )
+        org = await resolve_org(self.db, organization_id)
+        if org is None:
+            raise InvalidCredentialsError("Invalid email or password")
+        if "@" in email:
+            user = await self.user_repository.get_by_email(
+                organization_id=str(org), email=email.strip().lower()
+            )
+        else:
+            employee = await self.db.employees.find_one(
+                {"organization_id": org, "employee_code": {"$regex": "^" + re.escape(email.strip()) + "$", "$options": "i"},
+                 "status": "active"}, {"user_id": 1}
+            )
+            if not employee or not employee.get("user_id"):
+                raise InvalidCredentialsError("Invalid email or password")
+            user = await self.db.users.find_one({
+                "_id": employee["user_id"], "organization_id": org,
+                "employee_id": employee["_id"],
+            })
 
         # 2. Reject invalid credentials
         if not user:
@@ -66,7 +82,7 @@ class AuthService:
         organization = await self.db.organizations.find_one({
             "_id": ObjectId(str(user["organization_id"])),
             "status": "active",
-        }, {"_id": 1})
+        }, {"_id": 1, "organization_code": 1})
         if not organization:
             raise InactiveAccountError("Organization is inactive")
 
@@ -116,6 +132,8 @@ class AuthService:
         safe_user = {
             "id": user_id,
             "organization_id": actual_organization_id,
+            "organization_code": organization.get("organization_code"),
+            "public_code": user.get("public_code"),
             "email": user["email"],
             "role_ids": role_ids,
             "role_names": role_names,

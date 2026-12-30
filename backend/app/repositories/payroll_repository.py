@@ -1,3 +1,4 @@
+from app.core.public_codes import assign_code
 from datetime import datetime, timezone
 
 from bson import ObjectId
@@ -64,6 +65,7 @@ class PayrollRepository:
         data["created_at"] = now
         data["updated_at"] = now
 
+        await assign_code(self.collection, data)
         result = await self.collection.insert_one(data)
 
         return await self.get_by_id(
@@ -100,11 +102,12 @@ class PayrollRepository:
 
         results = self._prepare_document(employee_results)
 
-        await self.collection.update_one(
+        write = await self.collection.update_one(
             {
                 "_id": ObjectId(payroll_run_id),
                 "organization_id": ObjectId(organization_id),
                 "status": "draft",
+                "attendance_ot_keys.0": {"$exists": False},
             },
             {
                 "$set": {
@@ -113,6 +116,9 @@ class PayrollRepository:
                 }
             },
         )
+
+        if not write.matched_count:
+            raise ValueError("Draft unavailable or reviewed overtime exists. Remove overtime entries before recalculating.")
 
         return await self.get_by_id(
             organization_id,
@@ -163,7 +169,7 @@ class PayrollRepository:
                 "organization_id": ObjectId(organization_id),
                 "status": expected_status,
             },
-            {"$set": update_fields},
+            {"$set": update_fields, **({"$unset": {"attendance_ot_keys": ""}} if new_status == "rejected" else {})},
         )
 
         if result.modified_count != 1:

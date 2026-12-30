@@ -1,3 +1,4 @@
+from app.core.public_codes import assign_code
 from datetime import datetime, timezone
 
 from bson import ObjectId
@@ -49,6 +50,7 @@ class TaskRepository:
             "updated_at": now,
         })
 
+        await assign_code(self.collection, data)
         result = await self.collection.insert_one(data)
         return self._serialize(
             await self.collection.find_one({"_id": result.inserted_id})

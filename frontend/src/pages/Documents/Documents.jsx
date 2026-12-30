@@ -210,7 +210,7 @@ export default function Documents({ user: suppliedUser, onNotify }) {
   const error = !allowedSelection || loading ? "" : snapshot?.error || "";
   const employeeOptions = eligible.filter((row) => getRecordId(row) === selectedId || employeeName(row, getRecordId(row)).toLowerCase().includes(employeeSearch.toLowerCase()));
   const q = search.trim().toLowerCase();
-  const filtered = data.filter((row) => (category === "all" || row.category === category) && [filename(row), row.category, row.description, row.content_type].some((value) => String(value || "").toLowerCase().includes(q)));
+  const filtered = data.filter((row) => (category === "all" || row.category === category) && [row.public_code, filename(row), row.category, row.description, row.content_type].some((value) => String(value || "").toLowerCase().includes(q)));
   if (sort === "name") filtered.sort((a, b) => filename(a).localeCompare(filename(b)));
   if (sort === "size") filtered.sort((a, b) => (b.file_size || 0) - (a.file_size || 0));
   const actualPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)));
@@ -267,7 +267,7 @@ export default function Documents({ user: suppliedUser, onNotify }) {
     {canDelete && <Btn danger disabled={busy || Boolean(downloading)} onClick={() => open("delete", row)}>Delete</Btn>}
   </div>;
   const columns = [
-    { key: "file", label: "File", render: (row) => <div style={WRAP}><strong>{filename(row)}</strong><div style={MUTED}>{extension(filename(row)).toUpperCase()}</div></div> },
+    { key: "file", label: "File", render: (row) => <div style={WRAP}><strong>{filename(row)} {row.public_code}</strong><div style={MUTED}>{extension(filename(row)).toUpperCase()}</div></div> },
     { key: "category", label: "Category", render: (row) => <Category value={row.category}/> },
     { key: "size", label: "Size", render: (row) => fileSize(row.file_size) },
     { key: "date", label: "Uploaded", render: (row) => dateLabel(row.created_at) },
@@ -300,7 +300,7 @@ export default function Documents({ user: suppliedUser, onNotify }) {
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 250px), 1fr))", gap: 12 }}>
             {visible.map((row) => <article key={getRecordId(row)} style={{ ...PANEL, display: "grid", gap: 12 }}><div style={{ display: "flex", alignItems: "start", gap: 10 }}>
               <div aria-hidden="true" style={{ padding: 12, borderRadius: 10, background: "var(--accent-soft)", color: "var(--accent-text)", fontWeight: 700, fontSize: 12 }}>{extension(filename(row)).toUpperCase()}</div>
-              <div style={WRAP}><strong>{filename(row)}</strong><div style={MUTED}>{fileSize(row.file_size)}</div></div>
+              <div style={WRAP}><strong>{filename(row)} {row.public_code}</strong><div style={MUTED}>{fileSize(row.file_size)}</div></div>
             </div><div><Category value={row.category}/></div>{row.description && <p style={{ ...MUTED, ...WRAP, margin: 0, display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2, overflow: "hidden" }}>{row.description}</p>}
             <span style={MUTED}>{dateLabel(row.created_at)}</span>{controls(row)}</article>)}
           </div>}

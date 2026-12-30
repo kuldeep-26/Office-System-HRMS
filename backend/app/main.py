@@ -6,6 +6,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.db.connection import mongodb
 from app.db.init_db import initialize_database
+from app.api.routes.shifts import router as shifts_router
+from app.api.routes.leave_calendar import router as calendar_router
+from app.api.routes.attendance_reports import router as reports_router
 
 from app.api.routes.health import router as health_router
 from app.api.routes.organizations import router as organization_router
@@ -86,6 +89,9 @@ app.add_middleware(
 
 
 app.include_router(health_router)
+app.include_router(shifts_router, prefix=settings.API_V1_PREFIX)
+app.include_router(calendar_router, prefix=settings.API_V1_PREFIX)
+app.include_router(reports_router, prefix=settings.API_V1_PREFIX)
 
 
 @app.get("/")
